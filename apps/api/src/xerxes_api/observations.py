@@ -11,6 +11,7 @@ from sqlalchemy import text
 from xerxes_api.coverage import coverage_check
 from xerxes_api.db import SessionDep
 from xerxes_api.models import CaptureLocation, EvidenceMedia, Observation
+from xerxes_api.public_dates import public_observed_date
 from xerxes_api.public_delivery import media_representation
 from xerxes_api.schemas import ObservationInput, PublicObservation, SubmissionReceipt
 from xerxes_api.uploads import ACCEPTED_UPLOAD_STATES, authorized_media, media_status
@@ -45,7 +46,7 @@ def public_observation(row):
         id=row["id"],
         title=row["title"],
         description=row["description"],
-        observed_at=row["observed_at"].date().isoformat(),
+        observed_at=public_observed_date(row["observed_at"]),
         status="approved",
         public_location=json.loads(row["geojson"]),
         public_label=row["label"],

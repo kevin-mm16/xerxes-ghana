@@ -11,6 +11,7 @@ from xerxes_api.boundaries import boundary_features
 from xerxes_api.coverage import coverage_features
 from xerxes_api.db import SessionDep
 from xerxes_api.observations import PUBLIC_SELECT
+from xerxes_api.public_dates import public_observed_date
 from xerxes_api.public_delivery import media_representation
 from xerxes_api.schemas import FeatureCollection, FeatureProperties, GeoFeature, parse_bbox
 
@@ -24,6 +25,7 @@ def map_features(
     layers: str = "coverage,observations",
     from_: Annotated[AwareDatetime | None, Query(alias="from")] = None,
     to: AwareDatetime | None = None,
+    before: AwareDatetime | None = None,
     status: Literal["approved"] = "approved",
     confidence_min: float | None = Query(default=None, ge=0, le=1),
     limit: int = Query(default=500, ge=1, le=1000),
@@ -37,6 +39,10 @@ def map_features(
         raise HTTPException(422, "Unknown map layer")
     if from_ and to and from_ > to:
         raise HTTPException(422, "from must be before to")
+    if to is not None and before is not None:
+        raise HTTPException(422, "Use either inclusive to or exclusive before")
+    if from_ and before and from_ >= before:
+        raise HTTPException(422, "from must be strictly before exclusive before")
     features = (
         coverage_features(session, bbox=bounds, limit=limit + 1) if "coverage" in requested else []
     )
@@ -56,6 +62,9 @@ def map_features(
         if to:
             clauses.append("o.observed_at <= :to")
             params["to"] = to
+        if before:
+            clauses.append("o.observed_at < :before")
+            params["before"] = before
         query = PUBLIC_SELECT + "".join(" AND " + clause for clause in clauses)
         rows = session.execute(
             text(query + " ORDER BY o.observed_at DESC,o.id LIMIT :limit"), params
@@ -77,7 +86,7 @@ def map_features(
                         public_label=row["label"],
                         precision_level=row["precision_level"],
                         observation_id=row["id"],
-                        observed_at=row["observed_at"].date().isoformat(),
+                        observed_at=public_observed_date(row["observed_at"]),
                         review_state="approved",
                         media=media_representation(row),
                     ),

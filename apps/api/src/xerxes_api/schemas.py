@@ -177,6 +177,7 @@ class FeatureProperties(ApiModel):
     license_note: str | None = None
     region: str | None = None
     source_date: str | None = None
+    represented_year: int | None = Field(default=None, ge=1, le=9999)
     media: PublicMedia | None = None
 
 

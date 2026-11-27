@@ -35,6 +35,7 @@ def test_reference_boundaries_provenance_bbox_and_coverage_separation(spatial):
     assert "gss-phc2021" in feature["properties"]["datasetVersion"]
     assert feature["properties"]["sourceUrl"].startswith("https://statsbank.statsghana.gov.gh/")
     assert feature["properties"]["sourceDate"] == "2023-10-05"
+    assert feature["properties"]["representedYear"] == 2021
     assert "licence" in feature["properties"]["licenseNote"]
     assert "observedAt" not in feature["properties"]
     assert (

@@ -158,6 +158,107 @@ def test_map_bounds_filters_and_private_status(spatial):
     assert client.get("/api/v1/map/features?layers=ai,satellite").json()["features"] == []
 
 
+def test_map_half_open_observation_period_filters_before_limit(spatial):
+    client, session = spatial
+    # Synthetic published fixtures surrounding both boundaries of Jan-Jun 2026.
+    identifiers = []
+    for timestamp in (
+        "2025-12-31T23:59:59.999999Z",
+        "2026-01-01T00:00:00Z",
+        "2026-06-30T23:59:59.999999Z",
+        "2026-07-01T00:00:00Z",
+    ):
+        response = client.post("/api/v1/observations", json=intake(observedAt=timestamp))
+        assert response.status_code == 201
+        identifier = response.json()["id"]
+        identifiers.append(identifier)
+        publish_sanitized(session, UUID(identifier), "Synthetic reviewed title", "Test summary")
+        session.commit()
+    pending = client.post(
+        "/api/v1/observations", json=intake(observedAt="2026-06-30T23:59:59.999999Z")
+    ).json()["id"]
+    query = {
+        "layers": "observations",
+        "from": "2026-01-01T00:00:00Z",
+        "before": "2026-07-01T00:00:00Z",
+        "limit": 2,
+    }
+    response = client.get("/api/v1/map/features", params=query)
+    assert response.status_code == 200
+    data = response.json()
+    assert [f["id"] for f in data["features"]] == [identifiers[2], identifiers[1]]
+    assert [f["properties"]["observedAt"] for f in data["features"]] == [
+        "2026-06-30",
+        "2026-01-01",
+    ]
+    assert data["truncated"] is False
+    assert pending not in response.text
+    assert "Private unsanitized" not in response.text
+    limited = client.get("/api/v1/map/features", params={**query, "limit": 1}).json()
+    assert [f["id"] for f in limited["features"]] == [identifiers[2]]
+    assert limited["truncated"] is True
+    # Offset-qualified bounds describe the same UTC period.
+    offset = client.get(
+        "/api/v1/map/features",
+        params={
+            **query,
+            "from": "2025-12-31T23:00:00-01:00",
+            "before": "2026-06-30T22:00:00-02:00",
+        },
+    ).json()
+    assert offset == data
+    # The original inclusive endpoint retains its single-instant semantics.
+    inclusive = client.get(
+        "/api/v1/map/features",
+        params={
+            "layers": "observations",
+            "from": "2026-07-01T00:00:00Z",
+            "to": "2026-07-01T00:00:00Z",
+        },
+    ).json()
+    assert [f["id"] for f in inclusive["features"]] == [identifiers[3]]
+
+
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        {"from": "2026-07-01T00:00:00Z", "before": "2026-07-01T00:00:00Z"},
+        {"from": "2026-07-02T00:00:00Z", "before": "2026-07-01T00:00:00Z"},
+        {"to": "2026-07-01T00:00:00Z", "before": "2026-07-01T00:00:00Z"},
+        {"before": "2026-07-01"},
+        {"before": "2026-07-01T00:00:00"},
+    ],
+)
+def test_map_rejects_ambiguous_empty_or_unqualified_periods(spatial, bounds):
+    client, _ = spatial
+    response = client.get("/api/v1/map/features", params={"layers": "observations", **bounds})
+    assert response.status_code == 422
+
+
+def test_public_observation_dates_ignore_database_display_timezone(spatial):
+    client, session = spatial
+    response = client.post("/api/v1/observations", json=intake(observedAt="2026-01-01T00:30:00Z"))
+    assert response.status_code == 201
+    identifier = response.json()["id"]
+    publish_sanitized(session, UUID(identifier), "Synthetic reviewed title", "Test summary")
+    session.commit()
+    session.execute(text("SET LOCAL TIME ZONE 'America/New_York'"))
+    detail = client.get("/api/v1/observations/" + identifier)
+    assert detail.status_code == 200
+    assert detail.json()["observedAt"] == "2026-01-01"
+    features = client.get(
+        "/api/v1/map/features",
+        params={
+            "layers": "observations",
+            "from": "2026-01-01T00:00:00Z",
+            "before": "2026-07-01T00:00:00Z",
+        },
+    )
+    assert features.status_code == 200
+    assert features.json()["features"][0]["properties"]["observedAt"] == "2026-01-01"
+    assert "00:30" not in detail.text + features.text
+
+
 def test_expired_coverage_not_eligible(spatial):
     client, session = spatial
     session.execute(text("UPDATE coverage_regions SET valid_to='2021-01-01T00:00:00Z'"))

@@ -17,7 +17,7 @@ def boundary_features(session, *, bbox=None, limit=501):
         text(
             """
             SELECT b.id,b.name,b.region,b.level,d.version,d.source_name,d.source_url,
-                d.source_date,d.license_note,
+                d.source_date,d.census_year,d.license_note,
                 ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology(b.geometry,0.0003)),6) AS geojson
             FROM administrative_boundaries b JOIN boundary_datasets d ON d.id=b.dataset_id
             WHERE d.id=(SELECT id FROM boundary_datasets ORDER BY imported_at DESC,id DESC LIMIT 1)
@@ -38,6 +38,7 @@ def boundary_features(session, *, bbox=None, limit=501):
                 source=row["source_name"],
                 source_url=row["source_url"],
                 source_date=row["source_date"].isoformat(),
+                represented_year=row["census_year"],
                 dataset_version=row["version"],
                 boundary_level=row["level"],
                 license_note=row["license_note"],
