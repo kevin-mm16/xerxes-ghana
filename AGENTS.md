@@ -20,6 +20,31 @@ selector, launch a task named `xersxes_map_engineer` and explicitly instruct it
 to read/apply the committed agent file. Report which invocation was actually
 used; do not claim the client loaded a role it could not select.
 
+## Data engineering delegation
+
+Delegate source discovery/assessment, ingestion, provenance, data contracts,
+freshness, licensing evidence and data quality work to **`xersxes_data_engineer`**,
+defined in `.codex/agents/xersxes_data_engineer.toml`. It must read that agent
+file and `docs/data/DATA_PROGRESS.md` when continuing work. If the client only
+exposes task names, launch a task named `xersxes_data_engineer` and explicitly
+load its instructions, as with the map specialist above.
+
+The data engineer owns source evidence and quality; the map engineer owns
+rendering and interaction. They must agree on geographic/imagery contracts,
+dates, quality states and unavailable-data behavior before integration. The
+lead independently reviews both. Inspect and test sources before promoting
+them to analysis or public display; unresolved calibration, coverage, legal
+permission or provenance must remain explicit. Technical quality and human
+review/publication are separate gates. Do not claim satellite disturbance is
+proof of illegal mining.
+
+Maintain the four documents in `docs/data/`: `DATA_INVENTORY.md`,
+`DATA_CONTRACTS.md`, `DATA_QUALITY_REPORT.md` and `DATA_PROGRESS.md`.
+Use bounded read-only audits by default; preserve raw source geometry and
+private/public evidence boundaries. Do not silently repair data or relax
+quality thresholds to make a demonstration pass. Current satellite priority
+is the user-selected Tarkwa–Prestea pilot, not an assumed nationwide dataset.
+
 ## Verification and handoff
 
 - Use `npm.cmd --prefix apps/web run test`, `run typecheck` and `run build` on

@@ -59,3 +59,7 @@ npm-debug.log*
 # Only synthetic backend seed geometry is versioned
 !apps/api/src/xerxes_api/data/
 !apps/api/src/xerxes_api/data/*.geojson
+
+# Data governance documentation is source, not downloaded datasets
+!docs/data/
+!docs/data/*.md
