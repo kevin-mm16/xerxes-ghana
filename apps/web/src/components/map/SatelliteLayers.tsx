@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TileLayer } from "react-leaflet";
 import { EarthBaseLayer, type TileImageryStatus } from "./EarthBaseLayer";
 import { MapSourceStatus } from "./MapSourceStatus";
@@ -17,6 +17,7 @@ export function SatelliteLayers({
   const [imagery, setImagery] = useState<TileImageryStatus>();
   const [labelsFailed, setLabelsFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => setLabelsFailed(false), [showLabels]);
   return (
     <>
       <EarthBaseLayer key={attempt} onStateChange={setImagery} />

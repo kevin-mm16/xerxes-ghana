@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { MapExplorer } from "@/components/map/MapExplorer";
@@ -144,4 +144,39 @@ it("distinguishes pending or unavailable geography from an empty successful resp
   expect(screen.getAllByText("Public data unavailable")).toHaveLength(3);
   view.rerender(<MapLayerControl {...props} />);
   expect(screen.getByText("No model results available")).toBeTruthy();
+});
+
+it("expands the same map, restores scrolling and supports collapsible legend and keyboard feature inspection", async () => {
+  const user = userEvent.setup();
+  const initialOverflow = document.body.style.overflow;
+  const view = render(<MapExplorer />);
+  await user.click(screen.getByRole("button", { name: "Fullscreen map" }));
+  expect(screen.getByRole("dialog", { name: "Fullscreen Ghana map" })).toBeTruthy();
+  expect(document.body.style.overflow).toBe("hidden");
+  await user.click(screen.getByRole("button", { name: "Legend" }));
+  expect(screen.getByRole("dialog", { name: "Map legend" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Map legend" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Exit fullscreen map" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Legend" }));
+  await user.click(screen.getByRole("button", { name: /Browse loaded features/ }));
+  await user.click(screen.getByRole("button", { name: /River record Public API/ }));
+  expect(screen.getByRole("region", { name: "River record" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("button", { name: "Exit fullscreen map" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(document.body.style.overflow).toBe(initialOverflow);
+  expect(mocks.mounted).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Fullscreen map" }));
+  view.unmount();
+  expect(document.body.style.overflow).toBe(initialOverflow);
+});
+
+it("updates layer opacity without refetching or remounting the map", async () => {
+  const user = userEvent.setup();
+  render(<MapExplorer />);
+  await user.click(screen.getByRole("button", { name: "Layers" }));
+  fireEvent.change(screen.getByRole("slider", { name: "Reviewed observations opacity" }), { target: { value: "45" } });
+  expect(mocks.props.mock.lastCall![0].layerOpacity.observations).toBe(0.45);
+  expect(mocks.mounted).toHaveBeenCalledTimes(1);
 });

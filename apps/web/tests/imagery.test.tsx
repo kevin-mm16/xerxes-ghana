@@ -1,16 +1,28 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { EarthBaseLayer } from "@/components/map/EarthBaseLayer";
+import { StrictMode, useEffect } from "react";
 
 type Handlers = {
+  loading: () => void;
   tileload: (event?: { tile?: HTMLElement }) => void;
   tileerror: (event?: { tile?: HTMLElement }) => void;
   load: () => void;
+  tileloadstart: (event: { tile: HTMLElement }) => void;
 };
+const initialBatch = vi.hoisted(() => ({ enabled: false, handlers: undefined as Handlers | undefined }));
 vi.mock("react-leaflet", () => ({
-  TileLayer: ({ eventHandlers: h }: { eventHandlers: Handlers }) => (
+  TileLayer: ({ eventHandlers: h }: { eventHandlers: Handlers }) => {
+    useEffect(() => {
+      if (!initialBatch.enabled) return;
+      initialBatch.handlers = h;
+      h.loading();
+      document.querySelectorAll<HTMLElement>("[data-initial-tile]").forEach((tile) => h.tileloadstart({ tile }));
+    }, []);
+    return (
     <div>
       <img data-testid="detailed-tile" alt="" />
+      {initialBatch.enabled && [0, 1, 2].map((index) => <img key={index} data-initial-tile={index} alt="" />)}
       <button
         onClick={() =>
           h.tileload({
@@ -34,8 +46,10 @@ vi.mock("react-leaflet", () => ({
         Detailed tile failed
       </button>
       <button onClick={h.load}>Detailed batch finished</button>
+      <button onClick={h.loading}>Detailed batch started</button>
     </div>
-  ),
+    );
+  },
   WMSTileLayer: ({ eventHandlers: h }: { eventHandlers: Handlers }) => (
     <div>
       <button onClick={() => h.tileerror()}>Composite tile failed</button>
@@ -43,7 +57,11 @@ vi.mock("react-leaflet", () => ({
     </div>
   ),
 }));
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  initialBatch.enabled = false;
+  initialBatch.handlers = undefined;
+});
 
 it("starts with detailed satellite tiles and keeps them when only part of a batch fails", () => {
   const report = vi.fn();
@@ -116,4 +134,51 @@ it("retries transient holes twice without discarding usable imagery, and clears 
     expect.objectContaining({ provider: "esri", degraded: false }),
   );
   expect(screen.queryByText("Composite tile failed")).toBeNull();
+});
+
+it("bounds a partly stalled batch and clears its warning on recovery without requiring another batch load event", () => {
+  vi.useFakeTimers();
+  const report = vi.fn();
+  render(<EarthBaseLayer onStateChange={report} />);
+  fireEvent.click(screen.getByText("Detailed tile loaded"));
+  act(() => vi.advanceTimersByTime(15001));
+  expect(report.mock.lastCall![0]).toEqual(expect.objectContaining({ state: "ready", degraded: true }));
+  expect(screen.queryByText("Composite tile failed")).toBeNull();
+  fireEvent.click(screen.getByText("Detailed tile loaded"));
+  expect(report.mock.lastCall![0]).toEqual(expect.objectContaining({ degraded: false }));
+});
+
+it("cleans up watchdog and pending retries when unmounted or the viewport starts another batch", () => {
+  vi.useFakeTimers();
+  const report = vi.fn();
+  const view = render(<EarthBaseLayer onStateChange={report} />);
+  const tile = screen.getByTestId("detailed-tile") as HTMLImageElement;
+  const source = vi.spyOn(tile, "src", "set");
+  fireEvent.click(screen.getByText("Detailed tile loaded"));
+  fireEvent.click(screen.getByText("Detailed tile failed"));
+  fireEvent.click(screen.getByText("Detailed batch finished"));
+  fireEvent.click(screen.getByText("Detailed batch started"));
+  act(() => vi.advanceTimersByTime(2000));
+  expect(source).not.toHaveBeenCalled();
+  view.unmount();
+  const calls = report.mock.calls.length;
+  act(() => vi.advanceTimersByTime(30000));
+  expect(report).toHaveBeenCalledTimes(calls);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([false, true])("keeps initial child-owned pending images through parent effects (Strict Mode %s)", (strict) => {
+  vi.useFakeTimers();
+  initialBatch.enabled = true;
+  const report = vi.fn();
+  const layer = <EarthBaseLayer onStateChange={report} />;
+  render(strict ? <StrictMode>{layer}</StrictMode> : layer);
+  const tiles = document.querySelectorAll<HTMLElement>("[data-initial-tile]");
+  act(() => initialBatch.handlers?.tileload({ tile: tiles[0] }));
+  act(() => vi.advanceTimersByTime(15001));
+  expect(report.mock.lastCall![0]).toEqual(expect.objectContaining({ degraded: true }));
+  act(() => initialBatch.handlers?.tileload({ tile: tiles[1] }));
+  expect(report.mock.lastCall![0]).toEqual(expect.objectContaining({ degraded: true }));
+  act(() => initialBatch.handlers?.tileload({ tile: tiles[2] }));
+  expect(report.mock.lastCall![0]).toEqual(expect.objectContaining({ degraded: false }));
 });

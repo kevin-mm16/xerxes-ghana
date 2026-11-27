@@ -9,7 +9,7 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
-import type { IntelligenceFeature } from "@/types/intelligence";
+import type { IntelligenceFeature, MapLayerOpacity } from "@/types/intelligence";
 import type { LeafletMouseEvent } from "leaflet";
 import {
   districtZoomTier,
@@ -23,11 +23,13 @@ const FeatureLayer = memo(function FeatureLayer({
   feature,
   selected,
   tier,
+  opacity,
   onSelect,
 }: {
   feature: IntelligenceFeature;
   selected: boolean;
   tier: number;
+  opacity: number;
   onSelect: (feature: IntelligenceFeature) => void;
 }) {
   // Retain positions through raster progress and selection elsewhere. Otherwise
@@ -37,21 +39,24 @@ const FeatureLayer = memo(function FeatureLayer({
     [feature.geometry],
   );
   const style = useMemo(
-    () => overlayStyle(feature.type, selected, tier),
-    [feature.type, selected, tier],
+    () => {
+      const style = overlayStyle(feature.type, selected, tier);
+      return { ...style, opacity: style.opacity * opacity, fillOpacity: style.fillOpacity * opacity };
+    },
+    [feature.type, selected, tier, opacity],
   );
   const events = useMemo(
     () => ({
       click: () => onSelect(feature),
       mouseover: (event: LeafletMouseEvent) => {
         if (feature.geometry.type !== "Point")
-          event.target.setStyle({ opacity: 0.95, weight: style.weight + 0.4 });
+          event.target.setStyle({ opacity: 0.95 * opacity, weight: style.weight + 0.4 });
       },
       mouseout: (event: LeafletMouseEvent) => {
         if (feature.geometry.type !== "Point") event.target.setStyle(style);
       },
     }),
-    [feature, onSelect, style],
+    [feature, onSelect, style, opacity],
   );
   const center = useMemo(
     () =>
@@ -71,7 +76,8 @@ const FeatureLayer = memo(function FeatureLayer({
         pathOptions={{
           color: "#f5f3ed",
           fillColor: feature.type === "ai_candidate" ? "#8e79ac" : "#346c55",
-          fillOpacity: 1,
+          fillOpacity: opacity,
+          opacity,
           weight: selected ? 3 : 1.5,
         }}
         eventHandlers={events}
@@ -97,10 +103,12 @@ export const MapFeatureLayers = memo(function MapFeatureLayers({
   features,
   selectedFeatureId,
   onSelectFeature,
+  layerOpacity,
 }: {
   features: IntelligenceFeature[];
   selectedFeatureId?: string;
   onSelectFeature: (feature: IntelligenceFeature) => void;
+  layerOpacity?: MapLayerOpacity;
 }) {
   const map = useMap();
   const [tier, setTier] = useState(() => districtZoomTier(map.getZoom()));
@@ -131,6 +139,7 @@ export const MapFeatureLayers = memo(function MapFeatureLayers({
               feature={feature}
               selected={feature.id === selectedFeatureId}
               tier={feature.type === "administrative_boundary" ? tier : 0}
+              opacity={layerOpacity?.[feature.properties.layer] ?? 1}
               onSelect={onSelectFeature}
             />
           ))}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Icon, Input } from "@/components/ui";
 import type {
   IntelligenceFeature,
   MapLayerKey,
   MapLayerState,
+  MapLayerOpacity,
 } from "@/types/intelligence";
 import { useMapFeatures } from "@/hooks/useMapFeatures";
 import { districtMinimumZoom, type MapViewport } from "@/utils/map-view";
@@ -15,6 +16,7 @@ import { MapFilters, type MapFilterState } from "./MapFilters";
 import { MapLayerControl } from "./MapLayerControl";
 import { MapPanel } from "./MapPanel";
 import { TimelineControl } from "./TimelineControl";
+import { MapLegend } from "./MapLegend";
 
 const defaultFilters: MapFilterState = { search: "", dateRange: "All" };
 const defaultLayers: MapLayerState = {
@@ -43,7 +45,54 @@ export function MapExplorer({
 }) {
   const [filters, setFilters] = useState(defaultFilters);
   const [layers, setLayers] = useState(defaultLayers);
+  const [layerOpacity, setLayerOpacity] = useState<MapLayerOpacity>({ coverage: 1, observations: 1, ai: 1, satellite: 1, boundaries: 1 });
+  const [fullscreen, setFullscreen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        if (container.current?.querySelector('section[role="dialog"], #map-details-title')) return;
+        setFullscreen(false);
+        container.current?.querySelector<HTMLButtonElement>("#map-fullscreen-control")?.focus();
+      }
+    }
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", escape);
+    };
+  }, [fullscreen]);
   const [viewport, setViewport] = useState<MapViewport>();
+  const [selectedYear, setSelectedYear] = useState<number>();
+  const [periodClock, setPeriodClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (filters.dateRange === "All") return;
+    const refresh = () => { if (!document.hidden) setPeriodClock(Date.now()); };
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [filters.dateRange]);
+  const observationPeriod = useMemo(() => {
+    const now = periodClock;
+    const days = filters.dateRange === "Last 7 days" ? 7 : filters.dateRange === "Last 30 days" ? 30 : 90;
+    const rangeFrom = filters.dateRange === "All" ? undefined : now - days * 86400000;
+    const rangeTo = filters.dateRange === "All" ? undefined : now;
+    const yearFrom = selectedYear === undefined ? undefined : Date.UTC(selectedYear, 0, 1);
+    const yearTo = selectedYear === undefined ? undefined : Date.UTC(selectedYear + 1, 0, 1) - 1;
+    const from = rangeFrom === undefined ? yearFrom : yearFrom === undefined ? rangeFrom : Math.max(rangeFrom, yearFrom);
+    const to = rangeTo === undefined ? yearTo : yearTo === undefined ? rangeTo : Math.min(rangeTo, yearTo);
+    // An incompatible year/range is explicitly empty; do not issue a reversed API range.
+    return { from: from === undefined ? undefined : new Date(from).toISOString(),
+      to: to === undefined ? undefined : new Date(to).toISOString(),
+      empty: from !== undefined && to !== undefined && from > to };
+  }, [filters.dateRange, selectedYear, periodClock]);
   const onViewportChange = useCallback((next: MapViewport) => {
     setViewport((current) =>
       current?.zoom === next.zoom &&
@@ -57,19 +106,21 @@ export function MapExplorer({
       (Object.keys(layers) as MapLayerKey[]).filter(
         (layer) =>
           layers[layer] &&
+          (layer !== "observations" || !observationPeriod.empty) &&
           (layer !== "boundaries" ||
             (viewport?.zoom ?? 0) >= districtMinimumZoom),
       ),
-    [layers, viewport?.zoom],
+    [layers, viewport?.zoom, observationPeriod.empty],
   );
   const data = useMapFeatures({
     bbox: viewport?.bbox,
     layers: requestedLayers,
+    from: observationPeriod.empty ? undefined : observationPeriod.from,
+    to: observationPeriod.empty ? undefined : observationPeriod.to,
     enabled: Boolean(viewport),
   });
-  const [panel, setPanel] = useState<"filters" | "layers">();
+  const [panel, setPanel] = useState<"filters" | "layers" | "legend" | "features">();
   const [selectedId, setSelectedId] = useState<string>();
-  const [selectedYear, setSelectedYear] = useState<number>();
   const [showLabels, setShowLabels] = useState(false);
   const [focusFeature, setFocusFeature] = useState<IntelligenceFeature>();
   const compact = variant === "preview";
@@ -86,21 +137,14 @@ export function MapExplorer({
         if (
           selectedYear !== undefined &&
           feature.observedAt &&
-          Number(feature.observedAt.slice(0, 4)) !== selectedYear
+          new Date(feature.observedAt).getUTCFullYear() !== selectedYear
         )
           return false;
         if (filters.search.trim() && !matches(feature, filters.search))
           return false;
-        if (feature.observedAt && filters.dateRange !== "All") {
-          const days =
-            filters.dateRange === "Last 7 days"
-              ? 7
-              : filters.dateRange === "Last 30 days"
-                ? 30
-                : 90;
-          const age = Date.now() - Date.parse(feature.observedAt);
-          if (age < 0 || age > days * 86400000) return false;
-        }
+        // The API filters full observation timestamps before its feature cap.
+        // observedAt is a public calendar date, so a local rolling cutoff would
+        // discard valid observations on the first included day.
         return true;
       }),
     [data.features, filters, layers, selectedYear],
@@ -127,24 +171,41 @@ export function MapExplorer({
   const years = useMemo(
     () =>
       Array.from(
-        new Set(
-          data.features
+        new Set([
+          ...(selectedYear === undefined ? [] : [selectedYear]),
+          ...data.features
             .filter(
               (feature) =>
                 feature.properties.layer === "observations" &&
                 feature.observedAt,
             )
-            .map((feature) => Number(feature.observedAt!.slice(0, 4))),
-        ),
+            .map((feature) => new Date(feature.observedAt!).getUTCFullYear()),
+        ]),
       ).sort((a, b) => a - b),
-    [data.features],
+    [data.features, selectedYear],
   );
   const timelineVisible = !compact && layers.observations && years.length > 0;
 
   return (
     <div
+      ref={container}
+      role={fullscreen ? "dialog" : undefined}
+      aria-modal={fullscreen ? true : undefined}
+      aria-label={fullscreen ? "Fullscreen Ghana map" : undefined}
+      onKeyDown={(event) => {
+        if (!fullscreen || event.key !== "Tab") return;
+        const items = Array.from(container.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]',
+        ) ?? []).filter((item) => item.getClientRects().length > 0);
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }}
       className={
-        compact
+        fullscreen
+          ? "fixed inset-0 z-[1000] overflow-hidden bg-[#172021]"
+          : compact
           ? "relative h-[60vh] min-h-[420px] max-h-[640px] overflow-hidden bg-[#172021]"
           : "relative h-[calc(100dvh-var(--app-header-height))] min-h-[420px] overflow-hidden bg-[#172021]"
       }
@@ -158,6 +219,7 @@ export function MapExplorer({
         compact={compact}
         focusFeature={focusFeature}
         onViewportChange={onViewportChange}
+        layerOpacity={layerOpacity}
       />
       <div className="absolute left-3 right-3 top-3 z-[600] flex items-start gap-1.5 sm:right-auto sm:max-w-[calc(100%-15rem)]">
         {!compact && (
@@ -281,18 +343,24 @@ export function MapExplorer({
           </Button>
         )}
       </div>
-      <div className="pointer-events-none absolute left-3 top-16 z-[430] hidden text-white sm:block">
-        <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/60">
-          Ghana workspace
-        </p>
-        <p className="mt-1 hidden text-[10px] text-white/55 sm:block">
-          Satellite reference · not a live feed
-        </p>
+      <div className="absolute left-3 top-28 z-[600] flex gap-1.5 sm:top-16">
+        <Button type="button" variant="secondary" size="sm" aria-label="Legend"
+          aria-expanded={panel === "legend"} aria-controls="map-legend"
+          onClick={() => setPanel(panel === "legend" ? undefined : "legend")}
+          className="h-11 min-h-11 bg-paper/95 px-3 sm:h-10 sm:min-h-10">
+          <Icon name="info" className="h-4 w-4" /><span className="sr-only">Legend</span>
+        </Button>
+        <Button id="map-fullscreen-control" type="button" variant="secondary" size="sm"
+          aria-label={fullscreen ? "Exit fullscreen map" : "Fullscreen map"} aria-pressed={fullscreen}
+          onClick={() => setFullscreen(!fullscreen)}
+          className="h-11 min-h-11 bg-paper/95 px-3 sm:h-10 sm:min-h-10">
+          <Icon name={fullscreen ? "x" : "arrow-up-right"} className="h-4 w-4" />
+        </Button>
       </div>
       {data.loading && (
         <p
           role="status"
-          className="absolute left-3 top-28 z-[600] bg-paper/95 px-3 py-2 text-xs text-muted"
+          className="absolute left-3 top-40 z-[600] bg-paper/95 px-3 py-2 text-xs text-muted sm:top-28"
         >
           Loading public geography…
         </p>
@@ -300,7 +368,7 @@ export function MapExplorer({
       {data.error && (
         <div
           role="alert"
-          className="absolute left-3 top-28 z-[600] max-w-64 border border-line bg-paper p-3 text-xs leading-5 text-ink"
+          className="absolute left-3 top-40 z-[600] max-w-64 border border-line bg-paper p-3 text-xs leading-5 text-ink sm:top-28"
         >
           Public monitoring data unavailable.{" "}
           <button
@@ -313,7 +381,7 @@ export function MapExplorer({
         </div>
       )}
       {data.truncated && (
-        <p className="absolute left-3 top-28 z-[600] max-w-64 bg-paper/95 p-3 text-xs text-muted">
+        <p className="absolute left-3 top-40 z-[600] max-w-64 bg-paper/95 p-3 text-xs text-muted sm:top-28">
           Some features are omitted by the service limit.
         </p>
       )}
@@ -344,7 +412,32 @@ export function MapExplorer({
             loading={data.loading}
             unavailable={Boolean(data.error)}
             zoom={viewport?.zoom ?? 0}
+            opacity={layerOpacity}
+            onOpacityChange={setLayerOpacity}
           />
+        </MapPanel>
+      )}
+      {panel === "legend" && (
+        <MapPanel title="Map legend" id="map-legend" onClose={closePanel}>
+          <MapLegend layers={layers} zoom={viewport?.zoom ?? 0} />
+          <Button type="button" variant="secondary" size="sm" className="mt-4 w-full"
+            onClick={() => setPanel("features")}>
+            Browse loaded features ({features.length})
+          </Button>
+        </MapPanel>
+      )}
+      {panel === "features" && (
+        <MapPanel title="Loaded map features" id="map-features" onClose={closePanel}>
+          <p className="mb-3 text-xs leading-5 text-muted">Public features in this view and current filters. Zoom in to load district references.</p>
+          {features.length === 0 && <p role="status" className="text-sm text-muted">No public features in this view.</p>}
+          <ul className="divide-y divide-line">
+            {features.map((feature) => <li key={feature.id}>
+              <button type="button" className="w-full py-3 text-left text-sm text-ink hover:text-forest-800"
+                onClick={() => { setSelectedId(feature.id); setFocusFeature({ ...feature }); setPanel(undefined); }}>
+                {feature.properties.title}<span className="mt-1 block text-xs text-muted">{feature.properties.source}</span>
+              </button>
+            </li>)}
+          </ul>
         </MapPanel>
       )}
       {timelineVisible && (

@@ -61,7 +61,7 @@ export function IntelligenceDrawer({
       tabIndex={-1}
       role="region"
       aria-labelledby="map-details-title"
-      className="absolute bottom-0 left-0 right-0 z-[650] max-h-[48%] overflow-y-auto rounded-t-lg border-t border-line bg-paper p-5 shadow-lift outline-none lg:bottom-9 lg:left-auto lg:right-3 lg:top-16 lg:max-h-none lg:w-[352px] lg:rounded-md lg:border"
+      className="absolute bottom-7 left-0 right-0 z-[650] max-h-[48%] overflow-y-auto rounded-t-lg border-t border-line bg-paper p-5 shadow-lift outline-none lg:bottom-9 lg:left-auto lg:right-3 lg:top-16 lg:max-h-none lg:w-[352px] lg:rounded-md lg:border"
     >
       <div
         className="mx-auto mb-4 h-1 w-10 rounded-full bg-line lg:hidden"

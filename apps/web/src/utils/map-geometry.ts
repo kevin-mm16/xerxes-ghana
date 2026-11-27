@@ -1,4 +1,5 @@
 import outline from "@/config/ghana-focus.json";
+import { districtMinimumZoom } from "./map-view";
 import type {
   IntelligenceFeature,
   IntelligenceFeatureType,
@@ -63,16 +64,18 @@ export function featureBounds(
       : feature.geometry.type === "Polygon"
         ? feature.geometry.coordinates.flat()
         : feature.geometry.coordinates.flat(2);
-  const lngs = coordinates.map(([lng]) => lng);
-  const lats = coordinates.map(([, lat]) => lat);
-  return [
-    [Math.min(...lats), Math.min(...lngs)],
-    [Math.max(...lats), Math.max(...lngs)],
-  ];
+  // Avoid argument spreading for large valid district rings (browser call-stack limits).
+  return coordinates.reduce<[Coordinate, Coordinate]>(
+    ([[south, west], [north, east]], [lng, lat]) => [
+      [Math.min(south, lat), Math.min(west, lng)],
+      [Math.max(north, lat), Math.max(east, lng)],
+    ],
+    [[Infinity, Infinity], [-Infinity, -Infinity]],
+  );
 }
 
 export function districtZoomTier(zoom: number) {
-  return zoom < 9 ? 0 : zoom < 11 ? 1 : zoom < 13 ? 2 : 3;
+  return zoom < districtMinimumZoom ? 0 : zoom < districtMinimumZoom + 2 ? 1 : zoom < districtMinimumZoom + 4 ? 2 : 3;
 }
 
 export function focusOpacity(tier: number) {

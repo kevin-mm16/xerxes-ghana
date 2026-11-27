@@ -15,7 +15,7 @@ export function TimelineControl({
     <div className="rounded border border-line bg-paper/95 px-3 py-2 shadow-lift">
       <div className="flex items-center gap-3">
         <span className="hidden text-[11px] font-bold uppercase tracking-[0.14em] text-faint sm:inline">
-          Observations
+          Loaded observation years
         </span>
         <div className="flex flex-1 items-center gap-1 overflow-x-auto">
           <button

@@ -31,6 +31,7 @@ function CameraController({
 >) {
   const map = useMap();
   const initial = useRef(initialCamera);
+  const consumedInitialFocus = useRef(initialCamera ? focusFeature : undefined);
   const changed = useRef(onCameraChange);
   changed.current = onCameraChange;
   const viewportChanged = useRef(onViewportChange);
@@ -66,7 +67,17 @@ function CameraController({
     resize: reportView,
   });
   useEffect(() => {
-    if (!focusFeature) return;
+    if (typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+    });
+    observer.observe(map.getContainer());
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [map]);
+  useEffect(() => {
+    if (!focusFeature || focusFeature === consumedInitialFocus.current) return;
     if (focusFeature.geometry.type === "Point") {
       const [lng, lat] = focusFeature.geometry.coordinates;
       map.setView([lat, lng], 14);
@@ -91,6 +102,7 @@ export function HotspotMap({
   onCameraChange,
   onViewportChange,
   focusFeature,
+  layerOpacity,
 }: IntelligenceMapProps) {
   return (
     <div className="relative h-full overflow-hidden">
@@ -121,6 +133,7 @@ export function HotspotMap({
           features={features}
           selectedFeatureId={selectedFeatureId}
           onSelectFeature={onSelectFeature}
+          layerOpacity={layerOpacity}
         />
         <MapNavigation />
         <ZoomControl position="bottomright" />

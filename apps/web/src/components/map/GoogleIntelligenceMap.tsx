@@ -43,6 +43,7 @@ export function GoogleIntelligenceMap({
   onCameraChange,
   onViewportChange,
   focusFeature,
+  layerOpacity,
 }: IntelligenceMapProps & { apiKey: string; onUnavailable: () => void }) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map>();
@@ -211,7 +212,14 @@ export function GoogleIntelligenceMap({
         current.delete(id);
       }
     for (const feature of features) {
-      if (current.get(feature.id)?.feature === feature) continue;
+      const existing = current.get(feature.id);
+      if (existing?.feature === feature) continue;
+      if (existing?.feature.geometry === feature.geometry && existing.feature.type === feature.type) {
+        if (existing.feature.properties.title !== feature.properties.title)
+          existing.data.forEach((item) => item.setProperty("title", feature.properties.title));
+        current.set(feature.id, { feature, data: existing.data });
+        continue;
+      }
       current.get(feature.id)?.data.forEach((item) => map.data.remove(item));
       const data = map.data.addGeoJson({
         type: "Feature",
@@ -236,25 +244,27 @@ export function GoogleIntelligenceMap({
       const type = feature.getProperty("type") as IntelligenceFeature["type"];
       const selected = String(feature.getId()) === selectedFeatureId;
       const style = overlayStyle(type, selected, tier);
+      const opacity = layerOpacity?.[featureLookup.current.get(String(feature.getId()))?.properties.layer ?? "observations"] ?? 1;
       return {
         visible: type !== "administrative_boundary" || tier > 0,
         strokeColor: style.color,
         strokeWeight: style.weight,
-        strokeOpacity: style.opacity,
+        strokeOpacity: style.opacity * opacity,
         fillColor: style.fillColor,
-        fillOpacity: style.fillOpacity,
+        fillOpacity: style.fillOpacity * opacity,
         zIndex: 2,
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
           scale: selected ? 9 : 6,
           fillColor: type === "ai_candidate" ? "#8e79ac" : "#346c55",
-          fillOpacity: 1,
+          fillOpacity: opacity,
+          strokeOpacity: opacity,
           strokeColor: "#f5f3ed",
           strokeWeight: selected ? 3 : 1.5,
         },
       };
     });
-  }, [map, selectedFeatureId, tier]);
+  }, [map, selectedFeatureId, tier, layerOpacity, features]);
   useEffect(() => {
     if (!map || !focusFeature) return;
     if (focusFeature.geometry.type === "Point") {

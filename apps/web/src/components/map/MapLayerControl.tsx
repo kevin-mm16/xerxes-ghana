@@ -1,7 +1,8 @@
 "use client";
 
 import { SectionLabel } from "@/components/ui";
-import type { MapLayerKey, MapLayerState } from "@/types/intelligence";
+import type { MapLayerKey, MapLayerState, MapLayerOpacity } from "@/types/intelligence";
+import { districtMinimumZoom } from "@/utils/map-view";
 
 interface Props {
   layers: MapLayerState;
@@ -12,6 +13,8 @@ interface Props {
   loading?: boolean;
   unavailable?: boolean;
   zoom?: number;
+  opacity?: MapLayerOpacity;
+  onOpacityChange?: (next: MapLayerOpacity) => void;
 }
 const groups: Array<{
   title: string;
@@ -23,7 +26,7 @@ const groups: Array<{
       {
         key: "boundaries",
         label: "GSS district boundaries",
-        help: "2021 census · visible from zoom 9",
+        help: `2021 census · visible from zoom ${districtMinimumZoom}`,
       },
     ],
   },
@@ -68,13 +71,15 @@ export function MapLayerControl({
   loading = false,
   unavailable = false,
   zoom = 9,
+  opacity,
+  onOpacityChange,
 }: Props) {
   function layerHelp(key: MapLayerKey, help: string) {
     if (key === "ai" && counts[key] === 0) return "No model results available";
     if (key === "satellite" && counts[key] === 0)
       return "No analysis results available";
-    if (key === "boundaries" && zoom < 9)
-      return "Zoom to level 9 to load visible districts";
+    if (key === "boundaries" && zoom < districtMinimumZoom)
+      return `Zoom to level ${districtMinimumZoom} to load visible districts`;
     if (!layers[key] && key !== "ai" && key !== "satellite")
       return "Enable to load records in this view";
     if (counts[key] > 0) return help;
@@ -144,6 +149,19 @@ export function MapLayerControl({
         Reference geography is separate from monitoring eligibility and evidence
         of environmental activity.
       </p>
+      {opacity && onOpacityChange && (
+        <fieldset className="space-y-3 border-t border-line pt-3">
+          <legend className="text-xs font-medium text-ink">Overlay opacity</legend>
+          {groups.flatMap((group) => group.items).filter(({ key }) => layers[key]).map(({ key, label }) => (
+            <label key={key} className="block text-xs text-muted">
+              <span className="flex justify-between gap-2"><span>{label}</span><span>{Math.round(opacity[key] * 100)}%</span></span>
+              <input type="range" min="0" max="100" step="5" value={Math.round(opacity[key] * 100)}
+                aria-label={`${label} opacity`} className="mt-1 h-8 w-full accent-forest-600"
+                onChange={(event) => onOpacityChange({ ...opacity, [key]: Number(event.target.value) / 100 })} />
+            </label>
+          ))}
+        </fieldset>
+      )}
     </div>
   );
 }

@@ -81,3 +81,4 @@ export interface MapLayerState {
   satellite: boolean;
   boundaries: boolean;
 }
+export type MapLayerOpacity = Record<MapLayerKey, number>;

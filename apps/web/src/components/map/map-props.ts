@@ -1,4 +1,4 @@
-import type { IntelligenceFeature } from "@/types/intelligence";
+import type { IntelligenceFeature, MapLayerOpacity } from "@/types/intelligence";
 import type { MapCamera, MapViewport } from "@/utils/map-view";
 
 export interface IntelligenceMapProps {
@@ -12,4 +12,5 @@ export interface IntelligenceMapProps {
   onCameraChange?: (camera: MapCamera) => void;
   onViewportChange?: (viewport: MapViewport) => void;
   focusFeature?: IntelligenceFeature;
+  layerOpacity?: MapLayerOpacity;
 }

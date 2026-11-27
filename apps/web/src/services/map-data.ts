@@ -1,12 +1,15 @@
 import type { IntelligenceFeature, MapLayerKey } from "@/types/intelligence";
-import type { MapApiFeature, MapFeatureCollection } from "@/types/api";
+import type { MapApiFeature } from "@/types/api";
 import { apiRequest } from "./api";
 import type { MapBbox } from "@/utils/map-view";
 import { safePublicMedia } from "@/utils/public-media";
+import { validateMapCollection } from "@/utils/map-validation";
 
 export interface MapFeatureQuery {
   bbox?: MapBbox;
   layers: MapLayerKey[];
+  from?: string;
+  to?: string;
 }
 
 /** The renderer consumes this domain shape, independent of persistence or inference engines. */
@@ -53,7 +56,7 @@ export async function getMapFeatures(
   signal?: AbortSignal,
   query: MapFeatureQuery | MapLayerKey | "all" = "all",
 ) {
-  const { bbox, layers } =
+  const { bbox, layers, from, to } =
     typeof query === "string"
       ? {
           bbox: [-3.5, 4.3, 1.5, 11.3],
@@ -67,16 +70,13 @@ export async function getMapFeatures(
   const parameters = new URLSearchParams();
   if (bbox) parameters.set("bbox", bbox.join(","));
   parameters.set("layers", layers.join(","));
-  const collection = await apiRequest<MapFeatureCollection>(
+  if (from) parameters.set("from", from);
+  if (to) parameters.set("to", to);
+  const collection = await apiRequest<unknown>(
     `/map/features?${parameters.toString().replaceAll("%2C", ",")}`,
-    { signal },
+    { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : undefined },
   );
-  if (
-    collection.type !== "FeatureCollection" ||
-    !Array.isArray(collection.features)
-  ) {
-    throw new Error("The map service returned an invalid response.");
-  }
+  validateMapCollection(collection);
   return {
     features: collection.features.map(adaptMapFeature),
     truncated: collection.truncated,

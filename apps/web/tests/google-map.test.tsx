@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   construct: vi.fn(),
   setType: vi.fn(),
   fitBounds: vi.fn(),
-  addGeoJson: vi.fn((feature: { id: string }) => [{ getId: () => feature.id }]),
+  setProperty: vi.fn(),
+  addGeoJson: vi.fn((feature: { id: string }) => [{ getId: () => feature.id, setProperty: mocks.setProperty }]),
   style: vi.fn(),
   unsubscribe: vi.fn(),
   zoom: 6,
@@ -128,6 +129,13 @@ it("keeps one Google map and existing geometry while changing labels and selecti
       fillOpacity: 0.035,
     }),
   );
+  view.rerender(
+    <GoogleIntelligenceMap {...props} features={[{ ...feature, properties: { ...feature.properties, title: "Updated district reference" } }]}
+      layerOpacity={{ boundaries: 0.5, observations: 1, coverage: 1, ai: 1, satellite: 1 }} />,
+  );
+  expect(mocks.addGeoJson).toHaveBeenCalledTimes(additions);
+  expect(mocks.setProperty).toHaveBeenCalledWith("title", "Updated district reference");
+  expect(mocks.style.mock.lastCall![0](data)).toEqual(expect.objectContaining({ strokeOpacity: 0.31 }));
   view.unmount();
   expect(mocks.unsubscribe).toHaveBeenCalledTimes(1);
 });

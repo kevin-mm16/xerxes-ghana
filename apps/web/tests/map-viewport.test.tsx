@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MapExplorer } from "@/components/map/MapExplorer";
 import type { IntelligenceMapProps } from "@/components/map/map-props";
 import type { MapViewport } from "@/utils/map-view";
+import { useMapFeatures } from "@/hooks/useMapFeatures";
 
 const map = vi.hoisted(() => ({
   props: undefined as IntelligenceMapProps | undefined,
@@ -127,4 +128,88 @@ it("aborts superseded reads and ignores late responses even if fetch ignores can
   expect(screen.getByTestId("rendered-public-features").textContent).toBe(
     "Current public record",
   );
+});
+
+it("refreshes visible public data and removes a withdrawn selected record instead of serving cached publication state", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(response("Published synthetic record")).mockResolvedValue(response());
+  vi.stubGlobal("fetch", fetch);
+  const hook = renderHook(() => useMapFeatures({ layers: ["observations"], bbox: [-2, 5, -1, 7] }));
+  await advance();
+  expect(hook.result.current.features).toHaveLength(1);
+  await advance(60_000);
+  await advance();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(hook.result.current.features).toEqual([]);
+  hook.unmount();
+  await advance(60_000);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("shares unchanged current-response geometry across panning while accepting updated public metadata", async () => {
+  const first = collection("Synthetic public test");
+  const next = structuredClone(first);
+  next.features[0].properties.title = "Updated synthetic public title";
+  const fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => first }).mockResolvedValue({ ok: true, json: async () => next });
+  vi.stubGlobal("fetch", fetch);
+  const hook = renderHook(({ bbox }) => useMapFeatures({ layers: ["observations"], bbox }), { initialProps: { bbox: [-2, 5, -1, 7] as MapViewport["bbox"] } });
+  await advance();
+  const geometry = hook.result.current.features[0].geometry;
+  hook.rerender({ bbox: [-2.1, 5, -1.1, 7] });
+  await advance();
+  expect(hook.result.current.features[0].geometry).toBe(geometry);
+  expect(hook.result.current.features[0].properties.title).toBe("Updated synthetic public title");
+});
+
+it("sends the chosen observation year before the service cap and keeps All available if its filtered result is empty", async () => {
+  const initial = collection("Synthetic older observation");
+  Object.assign(initial.features[0].properties, { observedAt: "2025-05-01" });
+  initial.truncated = true;
+  const fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => initial }).mockResolvedValue(response());
+  vi.stubGlobal("fetch", fetch);
+  render(<MapExplorer />);
+  await advance();
+  expect(screen.getByText("Some features are omitted by the service limit.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "2025" }));
+  await advance();
+  const query = new URL(fetch.mock.calls[1][0], "https://example.test").searchParams;
+  expect(query.get("from")).toBe("2025-01-01T00:00:00.000Z");
+  expect(query.get("to")).toBe("2025-12-31T23:59:59.999Z");
+  expect(screen.getByRole("button", { name: /^All$/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /^All$/ }));
+  await advance();
+  expect(new URL(fetch.mock.calls[2][0], "https://example.test").searchParams.has("from")).toBe(false);
+});
+
+it("keeps a cutoff-day observation included by the API's full timestamp range", async () => {
+  vi.setSystemTime(new Date("2026-11-27T12:00:00Z"));
+  const included = collection("Synthetic cutoff-day observation");
+  // The source timestamp is Nov 20 at 18:00Z, inside the seven-day interval.
+  // Public GeoJSON deliberately exposes only its calendar date.
+  Object.assign(included.features[0].properties, { observedAt: "2026-11-20" });
+  const fetch = vi.fn().mockResolvedValueOnce(response()).mockResolvedValue({ ok: true, json: async () => included });
+  vi.stubGlobal("fetch", fetch);
+  render(<MapExplorer />);
+  await advance();
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  fireEvent.change(screen.getByLabelText("Observation period"), { target: { value: "Last 7 days" } });
+  await advance();
+  const query = new URL(fetch.mock.calls[1][0], "https://example.test").searchParams;
+  expect(query.get("from")).toMatch(/^2026-11-20T12:00:00/);
+  expect(screen.getByTestId("rendered-public-features").textContent).toBe("Synthetic cutoff-day observation");
+});
+
+it("uses UTC years consistently for query bounds and any timestamp-valued public observation date", async () => {
+  const included = collection("Synthetic UTC year-boundary observation");
+  Object.assign(included.features[0].properties, { observedAt: "2025-12-31T23:30:00-02:00" });
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => included });
+  vi.stubGlobal("fetch", fetch);
+  render(<MapExplorer />);
+  await advance();
+  expect(screen.queryByRole("button", { name: "2025" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "2026" }));
+  await advance();
+  const query = new URL(fetch.mock.calls[1][0], "https://example.test").searchParams;
+  expect(query.get("from")).toBe("2026-01-01T00:00:00.000Z");
+  expect(query.get("to")).toBe("2026-12-31T23:59:59.999Z");
+  expect(screen.getByTestId("rendered-public-features").textContent).toBe("Synthetic UTC year-boundary observation");
 });
