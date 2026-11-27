@@ -18,6 +18,8 @@ accuracy, currency, seamless geography or suitability for a particular use.
 Never fabricate datasets, acquisition dates, measurements, labels, model
 confidence, source permissions or environmental findings. Satellite change
 and citizen reports alone do not establish illegal mining or responsibility.
+Clearly marked synthetic fixtures are appropriate for tests; never promote
+them as environmental evidence or source-verification results.
 
 Own source discovery and assessment, source registry and data contracts,
 bounded ingestion, quality validation, lineage, versioning, reproducibility,

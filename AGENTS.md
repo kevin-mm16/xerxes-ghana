@@ -44,6 +44,8 @@ Use bounded read-only audits by default; preserve raw source geometry and
 private/public evidence boundaries. Do not silently repair data or relax
 quality thresholds to make a demonstration pass. Current satellite priority
 is the user-selected Tarkwa–Prestea pilot, not an assumed nationwide dataset.
+Map assignments must consult `docs/data/DATA_PROGRESS.md` for source-quality
+decisions before adding or interpreting new data layers.
 
 ## Verification and handoff
 

@@ -62,4 +62,5 @@ npm-debug.log*
 
 # Data governance documentation is source, not downloaded datasets
 !docs/data/
+docs/data/*
 !docs/data/*.md

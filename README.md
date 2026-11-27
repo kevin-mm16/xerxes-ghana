@@ -26,6 +26,28 @@ Monitoring boundaries remain demonstration geometries, separate from GSS census 
 - `research/xnp`: separate simulation-only node research.
 - `infrastructure`: deployment notes. `docs`: architecture, security, scope, and local operation.
 
+## Data engineering and quality
+
+The project has a dedicated [`xersxes_data_engineer`](.codex/agents/xersxes_data_engineer.toml)
+for source provenance, ingestion contracts, freshness, licensing evidence,
+geographic integrity, satellite calibration and reproducible quality checks.
+The map engineer owns rendering and interaction; the lead reviews their shared
+data contracts and integration. [AGENTS.md](AGENTS.md) defines this delegation.
+
+Start with the [data inventory](docs/data/DATA_INVENTORY.md),
+[quality report](docs/data/DATA_QUALITY_REPORT.md),
+[contracts](docs/data/DATA_CONTRACTS.md) and
+[resume record](docs/data/DATA_PROGRESS.md). Satellite work starts with the
+user-selected Tarkwa–Prestea pilot. Passing metadata checks does not establish
+pixel quality, environmental damage or illegal mining. Missing evidence must
+remain explicit before data is promoted to a new use.
+
+Run the dependency-free quality-gate regressions from the repository root:
+
+```powershell
+python -m unittest discover -s scripts/tests -p "test_*.py" -v
+```
+
 ## Run locally without Docker
 
 This workspace has an isolated PostgreSQL 18/PostGIS instance at `127.0.0.1:55432`, with `xerxes` and `xerxes_test` databases. Data is under `%LOCALAPPDATA%/Xersxes/postgresql18/data`. Local connection credentials are in ignored `.env`; they are not committed. The existing system PostgreSQL service is separate.

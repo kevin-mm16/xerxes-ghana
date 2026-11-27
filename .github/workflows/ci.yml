@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  data-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test satellite metadata quality gates
+        run: python -m unittest discover -s scripts/tests -p "test_*.py" -v
+
   api:
     runs-on: ubuntu-latest
     services:
@@ -41,7 +51,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version
           ffprobe -version
-      - run: ruff check src tests migrations
+      - run: ruff check src tests migrations ../../scripts/check_satellite_metadata.py ../../scripts/tests
       - run: pytest -q
 
   web:
