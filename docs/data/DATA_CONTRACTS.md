@@ -1,10 +1,105 @@
 # Data contracts and acceptance gates
 
-Policy recorded 2026-11-27. These contracts apply to new ingestion/analysis and
-source promotion; this assignment does not silently disable existing displays,
-rewrite geography or change application/public API semantics. Data engineer owns
+Foundation policy recorded 2026-11-27; the temporal display contract below was
+added on `feature/time-alignment` the same day. Scientific gates apply to new
+ingestion/analysis and source promotion; the temporal change adds public date
+metadata/query semantics without rewriting geography. Data engineer owns
 source evidence/quality, map engineer owns display/interaction, lead owns scope
 and final acceptance. See [inventory](DATA_INVENTORY.md) and [measured report](DATA_QUALITY_REPORT.md).
+
+## Temporal display alignment, implemented 2026-11-27
+
+An aligned view pairs a selected **composite window** with public observations
+whose stored event timestamps fall within that window. It does not establish
+same-day satellite acquisition, equal data resolution, complete pixel coverage,
+environmental truth, historical legal boundaries or a validated analytical pair.
+Publication/review dates and catalogue retrieval dates do not replace event or
+represented dates. Existing scientific, privacy and publication gates still apply.
+
+| Field or state | Required meaning |
+| --- | --- |
+| Dated imagery | Only exact advertised `gm_s2_semiannual` / `simple_rgb` WMS `time` identifiers from the checked catalogue; no nearest-year substitution or fabricated date |
+| `periodId` / start | `YYYY-01-01` or `YYYY-07-01`, the first UTC calendar day of the represented six-month window, not an individual scene acquisition |
+| Period bounds | Inclusive `periodStart` at 00:00:00 UTC and exclusive `periodEnd` at the next July 1 or January 1; Jan-Jun and Jul-Dec labels describe the full window |
+| Selectable range | Nineteen advertised starts, 2017-01-01 through 2026-01-01, confirmed 2026-11-27. Latest dated default is **January-June 2026**, not all of 2026 or current/live imagery |
+| Catalogue `verifiedAt` | Time of that catalogue check only; checked-in 2026-11-07 evidence remains dated. A later bounded satellite-only check is separately recorded and does not certify new acquisition or refresh the vegetation catalogue |
+| Dated unavailable | Unknown/nonadvertised period, failed tiles or absent source remain explicitly unavailable; never silently fall back to Esri/Google/another period. Retry retains selection and camera |
+| Reference view | Existing photographic Esri/optional Google imagery has unknown/variable acquisition dates; any observation-year filter applies to records only. It cannot claim alignment with a dated composite |
+| Context layers | GSS 2021 census geography, the 2007 ADM0 focus outline, provider labels of unknown vintage and current operational coverage do not acquire the selected period's date. Dated mode excludes undated imagery/labels, the old focus mask and existing demonstration coverage; only GSS census context is optional, separately labelled and initially off. Any future operational coverage needs its own authentic temporal contract |
+| Analysis | Reserved AI/satellite results remain unavailable until their independent source, method, technical, human-review and publication gates pass |
+
+The [primary provider specification](https://docs.digitalearthafrica.org/en/latest/data_specs/GeoMAD_specs.html)
+defines semiannual windows as January-June and July-December. Its 10 m source
+grid is not a guarantee of visible WMS detail or a per-pixel date. Compare matching
+seasons only under an independently reviewed analytical method; this display
+control does not implement an index, classifier, change area or legal inference.
+
+### Public observation range and date fields
+
+`GET /api/v1/map/features` accepts timezone-qualified `from` (inclusive) and new
+`before` (exclusive). SQL applies both to authoritative `observations.observed_at`
+**before ordering and LIMIT**. An example is
+`from=2026-01-01T00:00:00Z&before=2026-07-01T00:00:00Z`.
+Existing inclusive `to` is preserved, including `from == to`; `to` together with
+`before`, or `from >= before`, returns 422. No millisecond subtraction is used to
+approximate the half-open end; PostgreSQL timestamps can contain microseconds.
+
+In dated mode the selected half-year supplies the complete event window;
+observation-year and rolling-range controls are hidden and ignored. In reference
+mode the existing event-year and rolling-range filters intersect each other;
+empty intersections suppress the observations request. An invalid dated period
+also suppresses observations rather than omit date bounds and fetch every year.
+These query parameters do not date coverage or administrative context. The public
+response remains a UTC calendar
+`observedAt` date only, shared by map and public detail serialization even when
+the database session uses another timezone. Precise stored event timestamps,
+capture positions and private/review data remain private. Publication and media
+`publishedAt` remain delivery/review provenance, not the observed event date.
+
+Administrative features additionally expose optional integer `representedYear`
+(1..9999), read from the existing dataset `census_year`; GSS currently returns
+2021. Existing `sourceDate=2023-10-05` describes the archive/source processing
+date and stays separate. Neither field asserts a legal validity start/end or a
+current boundary; no schema migration, geometry repair or eligibility expansion
+is part of this contract.
+
+### Bounded same-origin imagery delivery
+
+The dated browser layer requests
+`/api/imagery/{period}/{z}/{x}/{y}`. Its server route accepts exact completed
+catalogue periods and canonical integer XYZ tiles at zooms 6..14. It computes the
+EPSG:3857 tile bounding box itself and requests only the fixed public DE Africa
+WMS `gm_s2_semiannual` / `simple_rgb`, 256x256 PNG. No client URL, WMS query,
+credentials, cookie, arbitrary layer or private API target is forwarded. A fixed
+Ghana navigation frame with five tiles of padding per zoom bounds delivery; this
+frame is display context, not source coverage, an AOI or a legal boundary.
+
+Upstream requests reject redirects and use no persistent upstream fetch cache,
+a 30-second deadline, client-abort propagation and a 2 MiB streamed-body limit.
+Only HTTP 200 `image/png` with the PNG signature, a 256x256 IHDR header, complete
+bounded chunk framing/checksums, nonempty contiguous IDAT data and terminal IEND
+is returned; source bytes are preserved without rendering, resampling or editing.
+Truncated/header-only or CRC-corrupted files cannot become cached success.
+This structural validation is not a full pixel decoder or scientific quality mask.
+The response exposes provider/product, exact period, exclusive end and the
+existing catalogue check time. It does not acquire a new represented date when
+delivered or cached.
+
+Only validated successful PNG responses carry public browser/shared-cache
+lifetimes of 300 seconds. Upstream failures, malformed/oversized responses and
+invalid input are never cached; safe errors are 400 (invalid request), 408 (client
+abort), 502 (source unavailable/invalid response) or 504 (source deadline). No
+upstream HTML, cookies or arbitrary response headers are forwarded. A cached
+display tile is not a freshness, pixel completeness, analytical or publication
+decision. Lead production acceptance on 2026-11-27 verified actual same-origin
+PNGs in dated January-June 2026 and July-December 2025 across desktop, tablet
+and mobile Edge sessions, including same-period recovery after a forced 502.
+Neither proxying nor retries may substitute a different period or undated source.
+The accepted scope is period-correct display and reviewed-event filtering;
+scientific calibration, usable-pixel/AOI coverage, ground truth, census source
+permission/topology and legal validity remain governed by the separate gates.
+Final measured evidence and QA-fixture cleanup are lead-owned in
+[MAP_TEST_REPORT](../map/MAP_TEST_REPORT.md).
 
 ## Separate states
 

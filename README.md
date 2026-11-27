@@ -1,11 +1,12 @@
 # XERSXES Ghana
 
-Map-first environmental intelligence for Ghana. The workspace shows photographic imagery with optional town labels. Google Hybrid is used when a restricted browser key is configured; Esri imagery and place labels work without one. District boundaries, monitoring areas, and reviewed observations are separate optional overlays.
+Map-first environmental intelligence for Ghana. The workspace defaults to a dated six-month Sentinel-2 composite, with public observations restricted to the same UTC period. The **Time** panel selects an advertised period or switches to detailed reference imagery. Reference mode uses Google Satellite/Hybrid when a restricted browser key is configured, otherwise Esri; its acquisition dates vary by location. Historical district references remain separate from imagery periods and monitoring eligibility.
 
 ## What works
 
-- Detailed satellite/aerial imagery with switchable place labels and a Sentinel-2 composite fallback.
-- Google Maps Hybrid integration, with automatic satellite fallback on loading or authentication failure.
+- Dated Sentinel-2 display periods, exact UTC observation filtering, and explicit unavailable imagery without undated substitution.
+- Detailed reference imagery with optional place labels and a lower-detail dated Sentinel-2 fallback.
+- Google Maps Hybrid integration in reference mode, with automatic satellite fallback on loading or authentication failure.
 - Import of GSS 2021 census district geography (261 districts), with source/version/checksum provenance.
 - PostGIS monitoring polygons, versioned by Alembic and served through FastAPI.
 - Browser geolocation with accuracy/time/source and authoritative spatial coverage checks.
@@ -80,7 +81,7 @@ npm.cmd --prefix apps/web run dev
 
 Open [the satellite workspace](http://localhost:3000/map) or [contribute](http://localhost:3000/report). API liveness is [localhost:8000/health](http://localhost:8000/health); database readiness is [localhost:8000/ready](http://localhost:8000/ready). The web server proxies supported `/api/v1` paths to `API_INTERNAL_URL`, defaulting to `http://127.0.0.1:8000`. Satellite fallback needs no key. To enable Google Hybrid, set a restricted `GOOGLE_MAPS_BROWSER_KEY` in ignored `apps/web/.env.local` and restart Next.js; no rebuild is required. `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is also accepted.
 
-See [map sources and district import](docs/map-sources.md) for the GSS import command, dataset vintage, and Google setup. In the map's Layers panel, toggle **Town and road labels** or **GSS district boundaries** independently.
+See [map sources and district import](docs/map-sources.md) for the GSS import command, dataset vintage, and Google setup. Use **Time** to select the imagery period or reference mode. **Town and road labels** are available in reference mode. Dated mode offers GSS 2021 districts only as optional historical context; the 2023 source release date does not make those boundaries current. See the [time contract](docs/data/DATA_CONTRACTS.md) and [verification report](docs/map/MAP_TEST_REPORT.md).
 
 See [private media intake](docs/media-intake.md) for supported formats, limits, capability-scoped uploads, processing states, cleanup, and privacy limitations. Native development stores private files in ignored `.local/evidence`; a production S3 adapter is not implemented, and this filesystem provider refuses production use.
 

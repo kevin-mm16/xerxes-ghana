@@ -1,5 +1,40 @@
 # Map implementation plan
 
+## Temporal alignment follow-up, `feature/time-alignment`
+
+| Work | Acceptance / state |
+| --- | --- |
+| Source/data agreement | Exact 19 advertised half-year IDs confirmed by data engineer; Jan–Jun/Jul–Dec semantics from primary GeoMAD specification. Display only; scientific gates unchanged. |
+| Dated default | Workspace/home preview use latest completed advertised period; exact picker and source/date panel implemented. Unsupported IDs fail unavailable without nearest match. |
+| Observation alignment | Same half-open UTC `from`/`before` on API and client admission; stale out-of-period records excluded from map/count/search/details. API before cap, UTC serialization and census represented year are data engineer-owned supporting changes. |
+| Context/reference mode | Dated observations-only default; GSS 2021 context explicit opt-in; unknown labels/2007 mask/demo/undated analysis excluded. Reference mode retains existing providers and record filters; separate preferences and last dated period retained. |
+| Camera and raster | Google/Leaflet handoff preserves camera and consumes old focus. Raster sessions are keyed by exact period. Stable same-origin XYZ PNG delivery replaces direct browser WMS after lead's reproducible browser 403/ORB versus server 200 finding. DE Africa uses a 45-second watchdog; Esri retains 15. Source failures stay visible without undated fallback. |
+| Verification | Lead accepts display alignment: 189 web tests/23 files, standard typecheck and Next 15.5.29 production build (11 static pages), 181 isolated PostGIS API tests, 34 metadata-quality tests and Ruff passed. A test-only exact-option selector correction was followed by all nine Time cases passing at 13:34:26 UTC. Final evidence is lead-owned in MAP_TEST_REPORT. |
+
+Live Edge at 1440×1000, 768×1024 and 390×844 loaded all recorded Jan–Jun 2026
+tiles (30/35/12) and Jul–Dec 2025 tiles (35/20/8), with exact matching period
+headers. Held requests removed old paths/details immediately; synthetic record
+admission, inclusive/exclusive boundaries, reference years, historical context,
+remembered periods, fullscreen camera, mobile drawer/labels and New York UTC dates
+passed. Production injected imagery 502 and API 503 recovered; imagery failure
+preserved public vectors/camera and never substituted Esri in dated mode. These
+local checks establish the implemented display behavior, not broad browser
+coverage, live Google, scientific analysis or provider availability guarantees.
+
+No source geometry repair, new raster analysis, model output, dependencies,
+migrations, private-evidence exposure or provider replacement is included. The
+implemented dated display is accepted with real imagery/behavior evidence. The
+lead completed guarded cleanup of the three synthetic QA fixtures after verifying
+real withdrawal, public 404/private 200-withdrawn and seven audit events each.
+Only the exact no-media observations were deleted; no media objects or existing
+evidence/reviewer were removed, and no synthetic public records remain. The lead
+owns final handoff and [the final evidence record](MAP_TEST_REPORT.md).
+Calibration, ground truth, concessions, scientific mining/change data,
+GSS licensing/current geography and topology remain unresolved; no scientific
+product is accepted by this display pass.
+
+## Previous engineering pass (historical verification)
+
 2026-11-27; scope authorized by the map engineering commission.
 
 | Phase | Work and acceptance | State |

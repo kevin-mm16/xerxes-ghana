@@ -1,5 +1,83 @@
 # Map architecture
 
+## Current temporal display contract, 2026-11-27
+
+`MapExplorer` workspace and home preview default to the latest advertised,
+completed six-month `gm_s2_semiannual` period: currently Jan–Jun 2026. The
+`ImagerySelection` prop is either `{ mode: "reference" }` or
+`{ mode: "dated", periodStart: <exact catalog ID> }`. Primitive map adapters keep
+their optional-prop reference default for location/review previews. The explorer
+retains separate layer preferences by mode and remembers the last dated period.
+
+`services/imagery` maps exact advertised IDs to half-open UTC intervals:
+`[January 1, July 1)` or `[July 1, January 1 of the next year)`. An unsupported ID
+produces unavailable imagery and no observation request/admission. There is no
+nearest-year lookup in dated mode. The six-month composite combines acquisitions;
+its 10 m source resolution is not proof of exact pixel dates, current mining,
+cloud-free coverage or scientific quality. Catalog verification is separate.
+
+`BrowserMaps` starts dated Leaflet without waiting for optional Google config and
+never routes dated imagery through Google. Reference mode retains optional Google
+and Esri/Sentinel recovery. Both adapters retain the latest camera on handoff and
+consume old initial feature focus when restoring it; new focus requests navigate.
+Period changes keep the Leaflet map and vector geometry, replacing only keyed
+raster sessions. Old tile callbacks/watchdogs/retries lose their active session.
+DE Africa display uses a stable same-origin XYZ `TileLayer` URL,
+`/api/imagery/{exact-period}/{z}/{x}/{y}`, for dated imagery and reference fallback.
+The fixed-source server adapter constructs WMS 1.3/EPSG:3857 requests, without
+client-supplied destinations or credential forwarding. It validates exact
+periods, tile coordinates/frame, PNG dimensions/size/chunks/CRC and bounded upstream
+responses. Only tiles intersecting the existing Ghana display frame are requested;
+native zoom is 6–14 and retained buffer is zero. The display frame is not a legal
+boundary or monitoring geofence. This replaces the interim memoized browser WMS
+adapter after real browser `403`/ORB responses despite successful server PNG fetch.
+DE Africa's watchdog is 45 seconds to accommodate measured approximately 20-second
+provider samples; Esri's remains 15 seconds. Raster status updates retain the tile
+node/URL and cannot trigger a WMS parameter redraw. Dated failures remain
+explicitly unavailable and retry the same period; they never substitute undated
+imagery. Partial batches retain usable tiles and existing bounded retry behavior.
+
+The same selected interval goes to public `map/features` as inclusive `from` and
+exclusive `before`, before the service cap. The API rejects `before` plus `to` and
+reversed/empty half-open ranges. Hook query identity includes `before`. Immediate
+client UTC-date admission excludes out-of-period/undated observations while a new
+request is pending. Search, counts, map features and details use admitted data.
+Relative observation filters and record-year controls appear only in reference
+mode, where they remain independent of imagery. Reference year intervals also
+use exact exclusive next-year boundaries; rolling windows retain inclusive `to`
+when that is the earlier upper bound. The API's full timestamps govern rolling
+cutoffs; public calendar dates are not re-filtered against an instant.
+
+Dated layers default to observations only. GSS 2021 census districts may be
+explicitly enabled as historical context, with `representedYear` independent from
+the source archive's `sourceDate`. Unknown/other-year districts are excluded from
+this context. The 2007 focus mask, unknown-date provider labels, demo coverage and
+analysis without a compatible acquisition-period contract are excluded. Navigation
+bounds remain presentation only. Drawers render public observation/calendar dates
+in UTC and never invent unknown represented years. The Time panel and persistent
+source status expose the selected period, provider, catalog check and limitations.
+Opening Time closes selected feature details first, preventing the mobile drawer
+from covering period controls without changing the camera or admitted features.
+Time and period selects use separate visible labels associated by `htmlFor`/`id`,
+keeping option text out of their accessible names.
+
+The lead accepts this display contract after the final 189-test web suite,
+standard typecheck/production build, 181 isolated PostGIS tests and responsive
+real-PNG period/failure/retry checks. Normal imagery headers matched exact period
+URLs. Held responses removed old data immediately; production failure preserved
+the same map camera and public vector, and Retry recovered real PNGs. Public
+drawer and report calendar dates agreed for a New York viewer. This acceptance
+does not establish exact pixel acquisition dates, calibrated analysis, ground
+truth, concessions, legal/current boundaries or broad browser coverage. Google
+handoff remains mock-tested. The lead completed guarded withdrawal and cleanup of
+the three exact synthetic no-media records after public 404/private 200-withdrawn
+and audit checks; no media objects or existing evidence/reviewer were removed.
+Final evidence is lead-owned in [MAP_TEST_REPORT.md](MAP_TEST_REPORT.md).
+Scientific provenance and human publication gates remain separate.
+
+The earlier architecture below is retained as historical engineering context;
+this temporal contract supersedes its undated-only base and record-year decisions.
+
 Decision date: 2026-11-27. Retain Leaflet and optional Google: existing adapters, attribution, camera handoff, public data and tests already work; no measured reason justifies engine migration, paid service, vector tiles, clustering or workers.
 
 ## Ownership

@@ -1,5 +1,133 @@
 # Map engineering verification
 
+## Temporal alignment follow-up, 2026-11-27 (lead accepted)
+
+Branch `feature/time-alignment`. Current source adds an exact dated composite
+default plus same-window observation admission; the previous accepted pass below
+is historical evidence, not verification of these changes. Runtime commits are
+`332c253` (API) and `1b12ee9` (map/delivery). No migration, source-geometry rewrite,
+main merge or production deployment was performed.
+
+### Final lead verification
+
+| Check | Result |
+| --- | --- |
+| Full web suite | **189 tests / 23 files passed**, 13:29:55 UTC, 8.91 s |
+| API/PostGIS suite | **181 passed**, 23.82 s; one existing Starlette/httpx deprecation warning |
+| Data-quality regressions | **34 passed**; offline metadata checks retain their separate scope |
+| Standard web typecheck / production build | Passed on Next 15.5.29; all 11 static pages and the new dynamic imagery route generated |
+| Final test correction | Removed an unsupported test-only `getByRole` option; exact string-name matching remains. All 9 time-control cases reran successfully before typecheck/build |
+| Ruff / whitespace | API source/tests/migrations and data-quality scripts passed; `git diff --check` passed |
+| Independent review | Temporal/API/provider/UTC checks accepted; 90 tile bounds matched Leaflet, and complete PNG/CRC plus malformed-response, cache and abort checks passed |
+
+Edge 158 live checks used desktop **1440×1000**, tablet **768×1024** and mobile
+**390×844**. The lead inspected captured source/period and map screenshots.
+
+| View | Jan–Jun 2026 visible tiles ready | Jul–Dec 2025 visible tiles ready |
+| --- | ---: | ---: |
+| Desktop | 30 / 30 | 35 / 35 |
+| Tablet | 35 / 35 | 20 / 20 |
+| Mobile | 12 / 12 | 8 / 8 |
+
+All captured visible tiles were complete, with no failed/pending images. Normal
+dated proxy responses were 200 with the matching `X-Imagery-Period`; the browser
+made no direct WMS or Esri request while in dated mode. These are sampled display
+results, not guarantees of provider availability or usable analytical pixels.
+
+Three clearly synthetic, media-free observations traversed actual HTTP intake,
+authenticated review and publication: last microsecond of 2025, last microsecond
+of June 2026, and exactly 1 July 2026. The dated default admitted only its June
+record; the older composite admitted only the 2025 record. Reference mode showed
+all three; its 2025 year filter retained the final microsecond of that year. Live
+API checks also confirmed `representedYear=2021` separately from archive
+`sourceDate=2023-10-05`.
+
+A held older-period API request confirmed old geometry disappears immediately.
+Unit and independent checks also cover search/count/detail admission. Period and
+mode changes retained the Leaflet instance/camera; remembered periods and
+historical-context opt-in worked. Fullscreen, exact accessible control labels,
+mobile drawer-to-Time navigation and no horizontal overflow passed. There were
+no page exceptions. A New York browser displayed **30 Jun 2026** consistently in
+the map drawer and the public evidence record.
+
+After a clean build, the production server passed mobile failure/recovery checks:
+an injected 502 tile outage remained explicitly unavailable, preserved its vector
+and camera, and made zero undated substitutions. Retry restored **12/12 real
+Jan–Jun 2026 PNGs** with the same instance, centre and zoom. Production also loaded
+a real Jul–Dec 2025 tile with the matching record. An injected API 503 cleared
+record geometry and Retry restored the in-period record without remounting.
+
+All three test records were then withdrawn through the real API: public detail
+404 and private detail 200/withdrawn, with seven audit events verified per case.
+Only those exact synthetic media-free records were removed afterward, guarded by
+IDs, exact titles, withdrawn state and the isolated local application database.
+No media objects, existing evidence or reviewer account were removed. No
+synthetic public case remains. Evidence is retained under ignored
+`.local/time-alignment/`: `browser-results.json`, `timezone-results.json`,
+`production-results.json`, `api-live-proof.json`, `source-verification.json` and
+`cleanup-results.json`, with associated captures and helpers.
+
+Accepted: consistent **display periods and observation event dates**, explicit
+reference vintages, bounded dated delivery, interaction and failure handling.
+The composite is a six-month aggregation at 10 m source resolution, not one
+acquisition or validated mining analysis. Cold WMS loads can be slow; completed
+public tiles cache for five minutes and failures remain uncached. Scientific
+calibration/masks/joint-valid coverage, ground truth, GSS terms/topology, current
+legal geography and live Google remain unresolved. No source was relabelled to
+make its year appear current.
+
+### Earlier specialist checks and diagnostic history
+
+Earlier tile-delivery integration verification: **69 tests / 7 files passed** at
+13:18:24 UTC (4.34 s), including the data engineer's 26 same-origin PNG adapter
+tests and map imagery/time/provider/camera/viewport regressions. Plain
+`node node_modules/typescript/bin/tsc --noEmit --incremental false` and
+`git diff --check` passed after the delivery correction; no route generation/build
+mutation was performed. Earlier wider verification was **92 / 14 passed** at
+13:11:05 UTC, before the same-origin delivery correction; it is not substituted
+for current imagery validation. The standard typecheck passed earlier in this
+follow-up. The final lead results above supersede these focused counts.
+
+New regressions exercise exact advertised IDs, unsupported/future-period rejection,
+inclusive start/exclusive next-period boundary including sub-millisecond source
+events, default workspace/preview alignment, old response exclusion from map/
+search/count/details, context opt-in, remembered period/preferences, UTC calendar
+formatting with a simulated New York viewer, additive query/proxy forwarding,
+hook cancellation on `before` changes, Google exclusion/camera handoff in both
+directions, consumed initial Google focus, dated raster failures/retries, stale
+period callbacks, excluded mask/labels and unchanged Leaflet camera.
+
+Lead's initial live smoke exposed blank dated imagery with 84 WMS requests.
+Investigation first found new WMS `params` identity on each raster-status rerender,
+causing React-Leaflet 5 redraws/aborts. An interim memoization removed that churn.
+The lead then reproduced direct browser `403 text/html`/Chromium ORB responses,
+while the identical URL returned `200 image/png` (99,568 bytes) through server Node
+fetch. Final delivery therefore uses fixed-source same-origin XYZ PNG `TileLayer`
+URLs for all DE Africa display, with native zoom 6–14 and the existing Ghana
+display frame. DE Africa waits up to 45 seconds, based on approximately 20-second
+successful provider samples; Esri retains 15. Updated regressions exercise exact
+URLs/period keys, stable tile nodes/status updates and separate watchdog bounds.
+The focused 69-test integration run covered this delivery change before the final
+189-test suite. Real same-origin PNG loading/recovery subsequently passed as
+recorded above; no broad imagery availability claim is made. Evidence is ignored
+in `.local/time-alignment/`. Mocked Google
+checks do not verify a live Google key or provider account.
+
+Lead subsequently reported successful same-origin desktop national loading:
+**30/30 visible tiles ready**, Jan–Jun 2026, with no external Esri/direct WMS
+requests in dated mode. The completed responsive checks above supersede this
+initial smoke. Its mobile 390×844
+check found the selected-feature drawer covering Time's period selector. Opening
+Time now clears selection/details first while retaining admitted feature identity
+and the map. Focused follow-up: **17 tests / 3 files passed**, 13:25:37 UTC.
+Live browser exact label selection then exposed option text concatenation from
+labels wrapping a custom Select wrapper. Separate sibling labels now associate
+with the native controls by `htmlFor`/`id`. Exact combobox names, exact label
+queries and label text without options are covered in workspace/preview tests.
+Focused accessibility follow-up: **24 tests / 4 files passed**, 13:27:57 UTC.
+
+## Previous accepted engineering pass (historical)
+
 Verified 2026-11-27 UTC on `feature/map-engineering`, application commit `d3dd64b`, based on accepted moderation/publication `6cdbcf7`. Lead coordinated the specialist, independently reviewed its changes, reproduced failures in the browser, required fixes and reran acceptance checks. This accepts the implemented engineering pass, not current legal geography or the entire scientific mapping programme.
 
 ## Reproducible automated checks

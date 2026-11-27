@@ -1,5 +1,83 @@
 # Map progress / resume
 
+## Current assignment: temporal alignment, 2026-11-27
+
+Branch `feature/time-alignment`; lead owns integration/review/commits. Actual
+specialist invocation was task `xersxes_map_time`, explicitly instructed to read
+and apply `.codex/agents/xersxes_map_engineer.toml`, AGENTS and both map/data
+progress files. The client exposed no custom-role selector. Data specialist owns
+backend/public-date/represented-year changes, the fixed-source tile adapter and
+four data documents. Map specialist owns existing frontend/renderers/tests and
+four map implementation records; the lead owns final `MAP_TEST_REPORT.md`,
+integration, runtime QA, fixture cleanup and acceptance.
+
+Implemented: default latest completed advertised Jan–Jun 2026 composite in both
+explorer variants; Time/source panel with exact six-month picker and explicit
+reference mode; no nearest-period or undated fallback in dated mode. Half-open
+UTC `from`/`before` governs observations server-side and immediate client admission;
+search/counts/details use admitted data. Reference year queries now also use
+exclusive next-year bounds without losing sub-millisecond events; rolling date
+behavior remains API-authoritative. UTC calendar formatting preserves public
+event dates regardless of viewer timezone. Census represented year is separate
+from archive date, with unknown years explicit.
+
+Dated defaults observations only; known GSS 2021 context is opt-in. Undated labels,
+2007 focus mask, demonstration coverage and incompatible analysis are excluded.
+Mode preferences/last dated period, Leaflet camera, optional Google handoff and
+new explicit feature navigation are retained. Dated Leaflet starts without
+waiting for optional Google config. Raster sessions isolate period callbacks and
+preserve vectors. Lead's initial live WMS abort/redraw reproduction led to
+an interim memoized WMS adapter. The final browser blocker was reproducible
+`403 text/html`/ORB from direct WMS while the identical server fetch returned a
+real PNG. All DE Africa display now uses fixed same-origin XYZ PNG tiles for the
+exact catalog period. Native zoom 6–14, Ghana display-frame bounds and zero
+retained buffer bound display requests; DE Africa's measured approximately
+20-second source samples justify a 45-second watchdog, while Esri retains 15.
+The mobile Time-panel overlap is fixed by closing selected details when opening
+Time; its selects have separate clean associated labels. Features and camera are
+preserved. PNG signature/dimensions/chunks/CRC validation rejects malformed source
+responses; the adapter has 36 focused tests.
+
+The lead accepts the implemented display alignment. Final full web verification:
+**189 tests / 23 files passed**, 13:29:55 UTC, 8.91 s. A subsequent test-only exact
+unsupported-option selector correction changed no runtime behavior; all nine Time
+cases passed again at 13:34:26 UTC. Standard typecheck and Next 15.5.29 production
+build passed, generating 11 static pages. The isolated real PostGIS API suite
+passed **181 tests** in 23.82 s; **34 metadata-quality tests** and Ruff passed.
+
+Live local Edge checks covered 1440×1000, 768×1024 and 390×844. Recorded ready
+tiles were **30/35/12** for Jan–Jun 2026 and **35/20/8** for Jul–Dec 2025. Normal
+proxy responses were 200 PNG with period headers matching requested URLs. Held
+period requests immediately removed old paths/details; only the appropriate one
+of three synthetic dated records appeared before API caps, while Reference showed
+all three. Year 2025 retained the last sub-millisecond event. Historical GSS opt-in,
+remembered periods, fullscreen map/camera, mobile Time controls and no page error/
+horizontal overflow passed. New York drawer/report both displayed 30 Jun 2026.
+
+Production mobile injected-502 imagery failure preserved the one public vector,
+showed unavailable with no Esri substitution, then Retry loaded 12/12 real PNGs
+with the same map ID/center/zoom. An older 2025 period loaded matching real imagery
+and its record; API 503/Retry recovered. These are local Edge results, not broad
+browser/device coverage or live Google verification; Google remains mock-tested.
+Exact final evidence belongs in the lead-owned MAP_TEST_REPORT and ignored
+`.local/time-alignment/` artifacts.
+
+Source and implementation documentation are frozen. The lead completed real
+withdrawal of all three synthetic fixtures: public 404/private 200-withdrawn and
+seven audit events each were verified before guarded deletion of only those exact
+no-media records. App database host/port, titles and state were checked; zero media
+objects were removed, existing evidence/reviewer retained, and no synthetic public
+records remain. Evidence is ignored in `.local/time-alignment/cleanup-results.json`;
+the final record is [MAP_TEST_REPORT.md](MAP_TEST_REPORT.md). Lead owns the final
+traceable handoff; no merge/deploy is authorized automatically. Source/catalog success does not
+validate analytical pixel quality: calibration, ground truth, concessions,
+scientific mining/change outputs, GSS licensing/current geography and topology
+remain unresolved. No scene processing, mining inference, raw geometry repair or
+new dependency was introduced. Historical evidence remains below and in data
+progress; the next scientific work retains the Tarkwa–Prestea pilot priority.
+
+## Previous accepted assignment (historical)
+
 Updated 2026-11-27. Branch `feature/map-engineering`; implementation baseline `6cdbcf7`. Specialist task invocation explicitly read `.codex/agents/xersxes_map_engineer.toml` and AGENTS; custom-role selector was not available. No previous progress file existed.
 
 Completed: source audit of web adapters/hooks/services, geometry/utilities/providers, public API queries, migrations and relevant tests; wrote MAP_AUDIT, MAP_ARCHITECTURE, MAP_IMPLEMENTATION_PLAN before architectural edits. No engine/provider replacement, source rewrite or backend contract change planned.

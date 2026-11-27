@@ -1,5 +1,11 @@
 # Ghana display focus and map stability
 
+The default dated view now excludes the historical focus mask and undated labels.
+The mask and rendering measurements below describe reference mode and the earlier
+engineering pass. The current [time contract](data/DATA_CONTRACTS.md) and
+[verification report](map/MAP_TEST_REPORT.md) govern dated imagery and records;
+navigation bounds remain a display frame in both modes.
+
 The workspace opens at a national Ghana fit. Navigation is limited to Ghana and nearby edge context (`4.1–11.5°N`, `3.6°W–1.6°E` for map-center bounds). These navigation limits do not define monitoring eligibility. Search queries only the loaded public feature names, region names, and public area identifiers. It is not a place geocoder.
 
 ## Country focus source

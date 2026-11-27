@@ -1,5 +1,71 @@
 # Map engineering audit
 
+## Temporal alignment follow-up, 2026-11-27
+
+Current branch: `feature/time-alignment`. The lead assigned this follow-up through
+task `xersxes_map_time`, which explicitly read/applied the committed
+`.codex/agents/xersxes_map_engineer.toml`; the client did not select a custom role.
+This section supersedes the previous decision to defer a dated base selector.
+
+| Priority | Source-backed finding | Accepted implementation |
+| --- | --- | --- |
+| High | `EarthBaseLayer` selects a fallback by the current year; `satelliteForYear` may select an earlier advertised composite. `BrowserMaps` always prefers undated Google when a key exists. Neither behavior can represent an exact selected imagery period. | Default explorer to the latest advertised completed six-month Sentinel-2 composite; exact catalog IDs only; dated mode uses the exact DE Africa period and fails unavailable without Esri/Google substitution. Retain an explicitly labelled reference mode. |
+| High | `MapExplorer` retains previous response features while fetching and uses unfiltered response data for search/counts/details. A period switch could leave out-of-period observations visible or selectable. | One half-open UTC interval governs imagery and the API's additive exclusive `before` bound. Admit only observations whose public UTC calendar dates are inside it immediately; counts/search/selection share eligible data. Unsupported periods admit no observations. |
+| Medium | The 2007 ADM0 mask, unknown-date provider labels and demonstration coverage currently remain visible regardless of record year. GSS metadata exposes an archive date but not the stored represented census year. | Exclude the mask/labels/demo/undated analysis in dated mode; GSS 2021 reference context is opt-in and explicitly separate from the selected period. Expose represented year independently of archive date. |
+| Medium | Google restores the last camera but its focus effect replays a previously consumed selected feature on remount. | Consume initial feature focus when restoring a camera, matching Leaflet; retain new explicit focus navigation. Period changes replace raster only. |
+| High | Lead's first live dated smoke recorded 84 WMS requests, aborted requests and no retained tile elements. `EarthBaseLayer` recreated WMS `params` on every raster-status render; React-Leaflet 5 calls `setParams`/redraw when that identity changes. | Interim memoization fixed identity churn; final delivery uses a stable same-origin XYZ `TileLayer`, removing browser WMS parameter updates entirely. Focused URL/node retention and period isolation regressions cover the final adapter. |
+| High | After identity stabilization the lead observed direct browser WMS responses `403 text/html`, blocked by Chromium ORB; the identical URL returned `200 image/png` (99,568 bytes) through server Node fetch. Successful small public samples also took about 20 seconds, exceeding the inherited 15-second first-image watchdog. | All DE Africa display, dated or reference fallback, uses a bounded fixed-source same-origin PNG route; no arbitrary destination, credentials or provider/date fallback. DE Africa watchdog is 45 seconds; Esri remains 15. Requests intersect the existing Ghana display frame, native zoom 6–14, zero retained buffer. Lead verified real responsive PNG loading, exact period headers and production failure/retry. |
+| Medium | Lead's live 390×844 QA selected a public feature then opened Time. The drawer (`z-650`) covered the period selector in the panel (`z-640`). | Opening Time clears the current selection/details before showing its controls. Map features and camera remain unchanged; targeted regression covers immediate drawer removal. |
+| Medium | Live browser exact label selection failed because Time/period labels wrapped a custom Select wrapper, concatenating option text into label content. | Use separate visible sibling labels associated by `htmlFor`/`id`. Regressions assert exact combobox names, exact label queries and label text without any option strings. |
+
+Data engineer's bounded live GetCapabilities check at
+`2026-11-27T12:00:34.661751Z` found the same 19 advertised `gm_s2_semiannual`
+IDs as the committed catalog, ending `2026-01-01`. The provider's
+[GeoMAD specification](https://docs.digitalearthafrica.org/en/latest/data_specs/GeoMAD_specs.html)
+defines Jan–Jun and Jul–Dec composites. IDs identify period starts, not individual
+pixel acquisition dates. Catalog verification is separate from image age, pixel
+quality, scientific acceptance and human publication. The catalog's committed
+verification time remains unchanged; no new scene processing or analysis is added.
+
+The observations' public dates and reference archive dates are formatted in UTC.
+Date-only shared formatting also defaults to UTC; full timestamp callers retain
+their existing local display unless they explicitly request UTC. Reference
+observation-year queries now use the exclusive start of the next year, preserving
+database events after the last millisecond of December 31. Rolling intervals retain
+their authoritative API timestamp behavior; no redundant instant cutoff is applied
+to a public date-only value.
+
+### Current acceptance and limits
+
+The lead accepts implemented display alignment after **189 web tests / 23 files**,
+standard typecheck, Next 15.5.29 production build (11 static pages), **181 real
+PostGIS API tests**, 34 metadata-quality tests and Ruff passed. The subsequent
+test-only exact-option selector correction was followed by all nine Time cases
+passing. The fixed-source adapter's 36 tests include malformed PNG/chunk/CRC
+rejection, separate from scientific pixel acceptance.
+
+Live Edge sizes 1440×1000, 768×1024 and 390×844 loaded all recorded Jan–Jun 2026
+tiles (30/35/12) and Jul–Dec 2025 tiles (35/20/8). Period headers matched URLs;
+dated mode used no direct Esri/WMS requests. Delayed period requests immediately
+removed old features/details, and reviewed dates matched period admission before
+caps. Reference mode included all three synthetic dates; UTC dates, the last
+microsecond of 2025, historical context, camera/fullscreen and mobile controls
+passed. Production source-502/Retry preserved a public vector and restored 12/12
+real PNGs without fallback or camera change; API-503/Retry also recovered.
+
+This acceptance concerns display and data time alignment. Ground truth,
+calibration, concessions, verified mining/change outputs, current legal geography,
+GSS licensing/topology and broad browser/device coverage remain unresolved. Live
+Google is mock-tested only. The lead completed cleanup of exactly three synthetic
+fixtures after real public-404/private-200-withdrawn and seven-audit-event checks
+for each. Exact-ID/title/state and app-database guards limited deletion to those
+no-media records; zero media objects were removed, existing evidence/reviewer
+retained and no synthetic public records remain. Final measured evidence and
+handoff belong in lead-owned [MAP_TEST_REPORT.md](MAP_TEST_REPORT.md);
+captures/source bytes/private data remain ignored locally.
+
+## Previous engineering pass (historical verification)
+
 Audit date: 2026-11-27. Baseline: accepted moderation/publication head `6cdbcf7`; branch `feature/map-engineering`. Specialist invoked through a task named `xersxes_map_engineer` and explicitly read `.codex/agents/xersxes_map_engineer.toml`; this client did not select a custom-role field. No previous `docs/map/MAP_PROGRESS.md` existed.
 
 ## Inventory and boundaries

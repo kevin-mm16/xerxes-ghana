@@ -1,15 +1,132 @@
 # Data quality report
 
-Assessed 2026-11-27. Scope: repository source/contract inspection, administrative
+Foundation assessed 2026-11-27. Scope: repository source/contract inspection, administrative
 reference-only SELECT diagnostics, retained public satellite metadata and bounded
 source-agent access evidence. No private contributor rows/media were audited;
 no source geometry, application data, database schema or publication state changed.
 Results concern named uses. A missing/unassessed source is not a failed dataset.
 
+## Temporal display alignment, 2026-11-27
+
+This later application-contract change keeps source windows, observation event
+dates, census vintage, archive processing and publication times distinct. It adds
+an exclusive `before` filter before the public map result cap, UTC calendar-date
+serialization shared by map/detail, and GSS `representedYear` from stored
+`census_year`. Existing inclusive `to`, source geometry, privacy, authenticated
+publication/withdrawal and coverage eligibility remain authoritative.
+
+Live bounded GetCapabilities at **2026-11-27T12:00:34.661751Z** returned
+1,294,960 bytes and advertised `gm_s2_semiannual` / `simple_rgb` with the same
+19 exact dates as the committed catalogue: 2017-01-01 through 2026-01-01, default
+2026-01-01. The provider's capability abstract still mentions 2017-2021 while its
+time dimension includes 2026; the exact dimension supplies selectable IDs, and
+the [primary specification](https://docs.digitalearthafrica.org/en/latest/data_specs/GeoMAD_specs.html)
+supplies January-June / July-December semantics. No unsupported period is inferred.
+
+A single initial central-Ghana EPSG:3857 / 256x256 PNG for `2026-01-01` returned
+156,273 bytes at **2026-11-27T12:01:52.087830Z**, SHA-256
+`38864d3e0cc6f7e0452ca8b083eba71cd261ffe3616e638642bcedc6353e529e`.
+Retained follow-up requests/check times/hashes are in ignored
+`.local/time-alignment/source-verification.json`; this is satellite-display
+verification, not full-country pixel availability, independent calibration,
+per-pixel acquisition, cloud/usable coverage or analytical acceptance. The
+checked-in catalogue's earlier `verifiedAt` remains unchanged.
+
+Retained follow-up completed **2026-11-27T13:05:24.338658Z**: the same 19 date IDs
+and three 256x256 central-Ghana PNGs for 2017-01-01, 2021-07-01 and 2026-01-01
+(154,227 / 151,435 / 156,273 bytes; hashes/requests in the ignored report).
+Their display alpha had 62 / 1 / 0 fully transparent pixels respectively; these
+are sample rendering measurements, not source quality masks or full coverage.
+An earlier 2017 sample request timed out at 25 seconds before a later request
+succeeded. The local provider-document fetch returned HTTP 403 while the primary
+specification was readable through browsing; the report preserves that distinction.
+Advertised periods and later access success do not guarantee service availability.
+
+Lead's subsequent browser diagnosis found direct provider requests returning
+HTTP 403 HTML/ORB failures for all 54 requested tiles, while a Node server fetch
+of the same URL returned HTTP 200 PNG (99,568 bytes). This is evidence of a browser
+delivery failure, independent of composite-period or scientific quality gates.
+A bounded same-origin route now uses ordinary server fetch against the fixed
+provider URL, preserving the selected source bytes and period. No provider/user
+headers are impersonated and no browser authentication is sent upstream.
+
+Final focused delivery verification passed **36 tests / 1 file** on 2026-11-27 at
+13:21:23 host time (0.647 seconds total). Tests cover server-computed EPSG:3857 XYZ,
+exact completed-period acceptance, canonical zoom/coordinate and Ghana-frame
+rejection, arbitrary-query rejection, credential isolation, byte preservation,
+PNG signature/IHDR dimensions, complete chunk framing and CRC32, image-data/end
+requirements, wrong content type/redirect/status/size rejection,
+streamed size enforcement, both native zoom endpoints, 30-second fetch/body
+timeouts, initial/mid-fetch client abort and successful-only
+five-minute public cache headers. Independent review reproduced an IHDR-only
+acceptance gap in the initial validator; complete chunk/CRC checks now reject
+header-only, truncated, missing-IDAT/IEND, trailing-byte and CRC-corrupted input
+with uncached errors. Complete Pillow-generated synthetic PNGs are test fixtures,
+not source evidence. Upstream requests use no persistent fetch cache; errors are
+`no-store`. Independent review also passed 90 XYZ/EPSG:3857 projection checks;
+these verify coordinate calculations, not source positional accuracy or ground
+truth. The lead subsequently accepted live same-origin delivery as recorded below.
+
+Coordinated real PostGIS focused verification passed **36 tests** on 2026-11-27
+(spatial, boundaries and public-date tests, 2.52 seconds). New cases exercise exact
+Jan 1/Jul 1 bounds, microseconds, offset-qualified equivalent bounds, filtering
+before LIMIT, ambiguity/empty-range rejection, unchanged inclusive-to behaviour,
+non-UTC database-session date serialization, census represented/archive dates
+and date-only privacy. Pure date cases reject timezone-free input. Synthetic
+fixture times are test inputs, never source evidence. Lead's subsequent full real
+PostGIS suite passed **181 tests in 23.82 seconds**, with one existing
+Starlette/httpx deprecation warning. Final web verification passed **189 tests /
+23 files in 8.91 seconds**, including the 36 focused proxy cases. The standalone
+satellite quality gate's **34 tests** passed, Ruff passed, and standard typecheck
+and the Next **15.5.29** production build passed. The lead independently accepted
+the temporal display integration; runtime/API/test source is frozen in local
+commits `332c253` (API) and `1b12ee9` (web), with no merge or deployment implied.
+
+### Lead production browser acceptance
+
+The final production Edge sessions exercised desktop, tablet and mobile views.
+The table counts actual ready PNG tiles in each sampled dated view, replacing
+the earlier direct-browser WMS 403/ORB blocker with observed same-origin delivery.
+
+| Composite period | Desktop | Tablet | Mobile |
+| --- | --- | --- | --- |
+| January-June 2026 | 30 | 35 | 12 |
+| July-December 2025 | 35 | 20 | 8 |
+
+Live event checks included 2026-06-30's final microsecond in January-June 2026 and
+excluded the exact July 1 boundary; July-December 2025 included 2025-12-31's final
+microsecond. Reference mode showed all three controlled public QA fixtures and
+the correct 2025 subset. Live HTTP distinguished `representedYear=2021` from
+archive `sourceDate=2023-10-05`. An America/New_York browser retained **30 Jun 2026**
+on both map and report. No JavaScript errors, horizontal overflow or mode-switch
+camera reset were observed in these sessions.
+
+A forced production dated-source 502 recovered to **12/12 real PNGs**, retaining
+the camera and selected period without an undated fallback. Public API 503/retry
+also recovered. These are bounded browser/runtime observations, not a service
+availability guarantee, nationwide pixel survey or scientific/legal acceptance.
+Controlled cleanup is complete in ignored
+`.local/time-alignment/cleanup-results.json`: all three QA cases were withdrawn,
+with public 404 and authorized private 200/withdrawn responses verified before
+deletion; seven audit events per case were checked. Exact fixture identity/title,
+withdrawn-state and local application-database guards then permitted deletion of
+only those three media-free QA rows. No media objects, existing evidence or
+reviewer were removed, and no synthetic public QA record remains. The lead keeps
+final source/cleanup evidence in [MAP_TEST_REPORT](../map/MAP_TEST_REPORT.md);
+no fixture identifiers, titles or private fields are included here.
+
+Suitable use: honest period-selected **display and reviewed-event filtering**.
+Unknown imagery dates remain in reference mode; dated failures remain unavailable.
+Old geography may be explicitly labelled context only. The independent satellite
+pilot's unresolved scientific/permission/publication gates below are unchanged;
+same-window display is not a mining finding, historical legal map or accepted
+analytical comparison.
+
 ## Current suitability
 
 | Use | Finding | Decision / next evidence |
 | --- | --- | --- |
+| Period-selected display and public-event filtering | Exact half-year IDs/bounds and pre-cap event filters, with separate census/processing/publication dates | Suitable for dated display only; no unknown-vintage imagery fallback, demo coverage or same-day acquisition claim. Optional census context keeps 2021 vintage. |
 | Existing photographic/reference display | Existing provider loading and rendering evidence in [map test report](../map/MAP_TEST_REPORT.md); variable imagery dates, old ADM0, GSS vintage/topology and permission limitations | Preserve current display/attribution and explicit limitations. Rendering success does not certify scientific or legal accuracy. |
 | Current legal/admin/analytical district partition | Stored GSS reference features individually valid, shared-edge coverage diagnostics fail; licence/current legal reference unresolved | Block promotion to an unqualified current/legal/seamless analytical partition. Obtain source-owner/reference and terms evidence; do not silently repair. |
 | Development eligibility workflows | Three explicitly synthetic monitoring polygons; current server validation exists | Suitable for controlled development/test scope. No real monitoring perimeter certification. |
