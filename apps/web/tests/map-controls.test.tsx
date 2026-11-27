@@ -63,9 +63,17 @@ vi.mock("@/components/map/BrowserMaps", () => ({
   },
 }));
 
+function renderReferenceExplorer() {
+  const view = render(<MapExplorer />);
+  fireEvent.click(screen.getByRole("button", { name: "Imagery time and sources" }));
+  fireEvent.change(screen.getByLabelText("Map time"), { target: { value: "reference" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close imagery time and sources" }));
+  return view;
+}
+
 it("opens a loaded public search result without remounting imagery or fabricating media", async () => {
   const user = userEvent.setup();
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   await user.click(screen.getByRole("button", { name: "Filters" }));
   await user.selectOptions(
     screen.getByLabelText("Observation period"),
@@ -100,7 +108,7 @@ it("opens a loaded public search result without remounting imagery or fabricatin
 
 it("supports keyboard layer panels and restores the toolbar trigger on Escape", async () => {
   const user = userEvent.setup();
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   const trigger = screen.getByRole("button", { name: "Layers" });
   await user.click(trigger);
   expect(screen.getByRole("dialog", { name: "Map layers" })).toBeTruthy();
@@ -149,7 +157,7 @@ it("distinguishes pending or unavailable geography from an empty successful resp
 it("expands the same map, restores scrolling and supports collapsible legend and keyboard feature inspection", async () => {
   const user = userEvent.setup();
   const initialOverflow = document.body.style.overflow;
-  const view = render(<MapExplorer />);
+  const view = renderReferenceExplorer();
   await user.click(screen.getByRole("button", { name: "Fullscreen map" }));
   expect(screen.getByRole("dialog", { name: "Fullscreen Ghana map" })).toBeTruthy();
   expect(document.body.style.overflow).toBe("hidden");
@@ -174,7 +182,7 @@ it("expands the same map, restores scrolling and supports collapsible legend and
 
 it("updates layer opacity without refetching or remounting the map", async () => {
   const user = userEvent.setup();
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   await user.click(screen.getByRole("button", { name: "Layers" }));
   fireEvent.change(screen.getByRole("slider", { name: "Reviewed observations opacity" }), { target: { value: "45" } });
   expect(mocks.props.mock.lastCall![0].layerOpacity.observations).toBe(0.45);

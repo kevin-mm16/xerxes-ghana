@@ -17,6 +17,9 @@ import { MapLayerControl } from "./MapLayerControl";
 import { MapPanel } from "./MapPanel";
 import { TimelineControl } from "./TimelineControl";
 import { MapLegend } from "./MapLegend";
+import { MapTimeControl } from "./MapTimeControl";
+import { latestCompletedSatellitePeriod, satelliteForPeriod, type ImagerySelection } from "@/services/imagery";
+import { observationInSatellitePeriod } from "@/utils/map-time";
 
 const defaultFilters: MapFilterState = { search: "", dateRange: "All" };
 const defaultLayers: MapLayerState = {
@@ -25,6 +28,13 @@ const defaultLayers: MapLayerState = {
   ai: false,
   satellite: false,
   boundaries: true,
+};
+const defaultDatedLayers: MapLayerState = {
+  coverage: false,
+  observations: true,
+  ai: false,
+  satellite: false,
+  boundaries: false,
 };
 function matches(feature: IntelligenceFeature, search: string) {
   return [
@@ -44,7 +54,18 @@ export function MapExplorer({
   variant?: "workspace" | "preview";
 }) {
   const [filters, setFilters] = useState(defaultFilters);
-  const [layers, setLayers] = useState(defaultLayers);
+  const [imagerySelection, setImagerySelection] = useState<ImagerySelection>(() => ({
+    mode: "dated", periodStart: latestCompletedSatellitePeriod()?.date ?? "",
+  }));
+  const dated = imagerySelection.mode === "dated";
+  const lastDatedPeriod = useRef(imagerySelection.mode === "dated" ? imagerySelection.periodStart : "");
+  if (imagerySelection.mode === "dated") lastDatedPeriod.current = imagerySelection.periodStart;
+  const satellitePeriod = dated ? satelliteForPeriod(imagerySelection.periodStart) : undefined;
+  const [modeLayers, setModeLayers] = useState({ reference: defaultLayers, dated: defaultDatedLayers });
+  const layers = modeLayers[imagerySelection.mode];
+  const setLayers = useCallback((next: MapLayerState) => {
+    setModeLayers((current) => ({ ...current, [imagerySelection.mode]: next }));
+  }, [imagerySelection.mode]);
   const [layerOpacity, setLayerOpacity] = useState<MapLayerOpacity>({ coverage: 1, observations: 1, ai: 1, satellite: 1, boundaries: 1 });
   const [fullscreen, setFullscreen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -69,7 +90,7 @@ export function MapExplorer({
   const [selectedYear, setSelectedYear] = useState<number>();
   const [periodClock, setPeriodClock] = useState(() => Date.now());
   useEffect(() => {
-    if (filters.dateRange === "All") return;
+    if (dated || filters.dateRange === "All") return;
     const refresh = () => { if (!document.hidden) setPeriodClock(Date.now()); };
     refresh();
     const timer = setInterval(refresh, 60_000);
@@ -78,21 +99,27 @@ export function MapExplorer({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [filters.dateRange]);
+  }, [filters.dateRange, dated]);
   const observationPeriod = useMemo(() => {
+    if (dated) return { from: satellitePeriod?.from, before: satellitePeriod?.before, to: undefined, empty: !satellitePeriod };
     const now = periodClock;
     const days = filters.dateRange === "Last 7 days" ? 7 : filters.dateRange === "Last 30 days" ? 30 : 90;
     const rangeFrom = filters.dateRange === "All" ? undefined : now - days * 86400000;
     const rangeTo = filters.dateRange === "All" ? undefined : now;
     const yearFrom = selectedYear === undefined ? undefined : Date.UTC(selectedYear, 0, 1);
-    const yearTo = selectedYear === undefined ? undefined : Date.UTC(selectedYear + 1, 0, 1) - 1;
+    const yearBefore = selectedYear === undefined ? undefined : Date.UTC(selectedYear + 1, 0, 1);
     const from = rangeFrom === undefined ? yearFrom : yearFrom === undefined ? rangeFrom : Math.max(rangeFrom, yearFrom);
-    const to = rangeTo === undefined ? yearTo : yearTo === undefined ? rangeTo : Math.min(rangeTo, yearTo);
+    // Preserve database sub-millisecond events on the last day of a year.
+    // A rolling window keeps its existing inclusive 'now' bound unless the
+    // exclusive year boundary is earlier; the API accepts one upper bound.
+    const before = yearBefore !== undefined && (rangeTo === undefined || yearBefore <= rangeTo) ? yearBefore : undefined;
+    const to = before === undefined ? rangeTo : undefined;
     // An incompatible year/range is explicitly empty; do not issue a reversed API range.
     return { from: from === undefined ? undefined : new Date(from).toISOString(),
       to: to === undefined ? undefined : new Date(to).toISOString(),
-      empty: from !== undefined && to !== undefined && from > to };
-  }, [filters.dateRange, selectedYear, periodClock]);
+      before: before === undefined ? undefined : new Date(before).toISOString(),
+      empty: from !== undefined && (before !== undefined ? from >= before : to !== undefined && from > to) };
+  }, [filters.dateRange, selectedYear, periodClock, dated, satellitePeriod]);
   const onViewportChange = useCallback((next: MapViewport) => {
     setViewport((current) =>
       current?.zoom === next.zoom &&
@@ -106,20 +133,22 @@ export function MapExplorer({
       (Object.keys(layers) as MapLayerKey[]).filter(
         (layer) =>
           layers[layer] &&
+          (!dated || layer === "observations" || layer === "boundaries") &&
           (layer !== "observations" || !observationPeriod.empty) &&
           (layer !== "boundaries" ||
             (viewport?.zoom ?? 0) >= districtMinimumZoom),
       ),
-    [layers, viewport?.zoom, observationPeriod.empty],
+    [layers, viewport?.zoom, observationPeriod.empty, dated],
   );
   const data = useMapFeatures({
     bbox: viewport?.bbox,
     layers: requestedLayers,
     from: observationPeriod.empty ? undefined : observationPeriod.from,
     to: observationPeriod.empty ? undefined : observationPeriod.to,
+    before: observationPeriod.empty ? undefined : observationPeriod.before,
     enabled: Boolean(viewport),
   });
-  const [panel, setPanel] = useState<"filters" | "layers" | "legend" | "features">();
+  const [panel, setPanel] = useState<"filters" | "layers" | "legend" | "features" | "time">();
   const [selectedId, setSelectedId] = useState<string>();
   const [showLabels, setShowLabels] = useState(false);
   const [focusFeature, setFocusFeature] = useState<IntelligenceFeature>();
@@ -134,7 +163,13 @@ export function MapExplorer({
     () =>
       data.features.filter((feature) => {
         if (!layers[feature.properties.layer]) return false;
+        if (dated) {
+          if (feature.properties.layer === "observations") {
+            if (!observationInSatellitePeriod(feature.observedAt, satellitePeriod)) return false;
+          } else if (feature.properties.layer !== "boundaries" || feature.properties.representedYear !== 2021) return false;
+        }
         if (
+          !dated &&
           selectedYear !== undefined &&
           feature.observedAt &&
           new Date(feature.observedAt).getUTCFullYear() !== selectedYear
@@ -147,7 +182,7 @@ export function MapExplorer({
         // discard valid observations on the first included day.
         return true;
       }),
-    [data.features, filters, layers, selectedYear],
+    [data.features, filters, layers, selectedYear, dated, satellitePeriod],
   );
   const counts = useMemo(() => {
     const result: Record<MapLayerKey, number> = {
@@ -157,17 +192,17 @@ export function MapExplorer({
       satellite: 0,
       boundaries: 0,
     };
-    for (const feature of data.features) result[feature.properties.layer]++;
+    for (const feature of features) result[feature.properties.layer]++;
     return result;
-  }, [data.features]);
+  }, [features]);
   const searchResults = useMemo(
     () =>
       filters.search.trim()
-        ? data.features.filter((feature) => matches(feature, filters.search))
+        ? features
         : [],
-    [data.features, filters.search],
+    [features, filters.search],
   );
-  const selected = data.features.find((feature) => feature.id === selectedId);
+  const selected = features.find((feature) => feature.id === selectedId);
   const years = useMemo(
     () =>
       Array.from(
@@ -184,7 +219,7 @@ export function MapExplorer({
       ).sort((a, b) => a - b),
     [data.features, selectedYear],
   );
-  const timelineVisible = !compact && layers.observations && years.length > 0;
+  const timelineVisible = !dated && !compact && layers.observations && years.length > 0;
 
   return (
     <div
@@ -211,7 +246,8 @@ export function MapExplorer({
       }
     >
       <HotspotMap
-        showLabels={showLabels}
+        showLabels={!dated && showLabels}
+        imagerySelection={imagerySelection}
         timelineVisible={timelineVisible}
         features={features}
         selectedFeatureId={selectedId}
@@ -275,10 +311,10 @@ export function MapExplorer({
                             document
                               .getElementById("map-feature-search")
                               ?.focus();
-                            setLayers((current) => ({
-                              ...current,
+                            setLayers({
+                              ...layers,
                               [feature.properties.layer]: true,
-                            }));
+                            });
                             setSelectedId(feature.id);
                             setFocusFeature({ ...feature });
                             setFilters(defaultFilters);
@@ -324,7 +360,16 @@ export function MapExplorer({
           <Icon name="layers" className="h-4 w-4" />
           <span className={compact ? "" : "hidden sm:inline"}>Layers</span>
         </Button>
-        {!compact && (
+        <Button type="button" variant="secondary" size="sm" aria-label="Imagery time and sources"
+          title="Imagery time and sources" aria-expanded={panel === "time"} aria-controls="map-time"
+          onClick={() => {
+            if (panel !== "time") setSelectedId(undefined);
+            setPanel(panel === "time" ? undefined : "time");
+          }}
+          className={`h-11 min-h-11 gap-2 bg-paper/95 px-3 sm:h-10 sm:min-h-10 ${dated || panel === "time" ? "border-forest-600 text-forest-800" : ""}`}>
+          <Icon name="clock" className="h-4 w-4" /><span className="hidden sm:inline">Time</span>
+        </Button>
+        {!compact && !dated && (
           <Button
             type="button"
             variant="secondary"
@@ -385,7 +430,17 @@ export function MapExplorer({
           Some features are omitted by the service limit.
         </p>
       )}
-      {panel === "filters" && (
+      {dated && !data.loading && !data.error && layers.observations && counts.observations === 0 && (
+        <p role="status" className="absolute left-3 top-40 z-[600] max-w-64 bg-paper/95 p-3 text-xs leading-5 text-muted sm:top-28">
+          {satellitePeriod ? filters.search.trim() ? `No reviewed public observations match this search in ${satellitePeriod.label}.` : `No reviewed public observations in ${satellitePeriod.label} in this view. Reference imagery mode shows all record dates.` : "The selected satellite period is unavailable. Observations are hidden."}
+        </p>
+      )}
+      {panel === "time" && (
+        <MapPanel title="Imagery time and sources" id="map-time" onClose={closePanel}>
+          <MapTimeControl selection={imagerySelection} onChange={setImagerySelection} showDistrictContext={layers.boundaries} lastDatedPeriodStart={lastDatedPeriod.current} />
+        </MapPanel>
+      )}
+      {panel === "filters" && !dated && (
         <MapPanel
           title="Observation filters"
           id="map-filters"
@@ -414,12 +469,13 @@ export function MapExplorer({
             zoom={viewport?.zoom ?? 0}
             opacity={layerOpacity}
             onOpacityChange={setLayerOpacity}
+            dated={dated}
           />
         </MapPanel>
       )}
       {panel === "legend" && (
         <MapPanel title="Map legend" id="map-legend" onClose={closePanel}>
-          <MapLegend layers={layers} zoom={viewport?.zoom ?? 0} />
+          <MapLegend layers={layers} zoom={viewport?.zoom ?? 0} imagerySelection={imagerySelection} />
           <Button type="button" variant="secondary" size="sm" className="mt-4 w-full"
             onClick={() => setPanel("features")}>
             Browse loaded features ({features.length})

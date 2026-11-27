@@ -88,7 +88,7 @@ export function IntelligenceDrawer({
         <p className="mt-2 text-sm leading-6 text-muted">{locationLabel}</p>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        {reference && <Badge tone="gold">2021 census geography</Badge>}
+        {reference && <Badge tone="gold">{p.representedYear ? `${p.representedYear} census geography` : "Census reference · year unknown"}</Badge>}
         {observation && <Badge tone="green">Public reviewed record</Badge>}
         {p.isDemo && <Badge tone="amber">Demonstration</Badge>}
         {feature.type === "ai_candidate" && (
@@ -106,11 +106,13 @@ export function IntelligenceDrawer({
         </p>
       )}
       <dl className="mt-5 space-y-4 border-y border-line py-5 text-sm">
+        {reference && <div><dt className="text-xs text-muted">Represented census year</dt><dd className="mt-1 font-medium text-ink">{p.representedYear ?? "Unknown"}</dd></div>}
+        {reference && p.sourceDate && <div><dt className="text-xs text-muted">Source archive date</dt><dd className="mt-1 text-ink">{formatDate(p.sourceDate, "UTC")} · separate from represented year and imagery period</dd></div>}
         {feature.observedAt && (
           <div>
             <dt className="text-xs text-muted">Observed</dt>
             <dd className="mt-1 font-medium text-ink">
-              {formatDate(feature.observedAt)}
+              {formatDate(feature.observedAt, "UTC")}
             </dd>
           </div>
         )}

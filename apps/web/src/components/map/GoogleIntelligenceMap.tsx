@@ -50,6 +50,7 @@ export function GoogleIntelligenceMap({
   const [ready, setReady] = useState(false);
   const [tier, setTier] = useState(0);
   const initial = useRef(initialCamera);
+  const consumedInitialFocus = useRef(initialCamera ? focusFeature : undefined);
   const selection = useRef(onSelectFeature);
   selection.current = onSelectFeature;
   const cameraChanged = useRef(onCameraChange);
@@ -266,7 +267,7 @@ export function GoogleIntelligenceMap({
     });
   }, [map, selectedFeatureId, tier, layerOpacity, features]);
   useEffect(() => {
-    if (!map || !focusFeature) return;
+    if (!map || !focusFeature || focusFeature === consumedInitialFocus.current) return;
     if (focusFeature.geometry.type === "Point") {
       const [lng, lat] = focusFeature.geometry.coordinates;
       map.setCenter({ lat, lng });

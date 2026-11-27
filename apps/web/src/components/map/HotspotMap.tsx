@@ -103,6 +103,7 @@ export function HotspotMap({
   onViewportChange,
   focusFeature,
   layerOpacity,
+  imagerySelection,
 }: IntelligenceMapProps) {
   return (
     <div className="relative h-full overflow-hidden">
@@ -128,12 +129,14 @@ export function HotspotMap({
         <SatelliteLayers
           showLabels={showLabels}
           timelineVisible={timelineVisible}
+          imagerySelection={imagerySelection}
         />
         <MapFeatureLayers
           features={features}
           selectedFeatureId={selectedFeatureId}
           onSelectFeature={onSelectFeature}
           layerOpacity={layerOpacity}
+          showCountryOutline={imagerySelection?.mode !== "dated"}
         />
         <MapNavigation />
         <ZoomControl position="bottomright" />

@@ -104,18 +104,20 @@ export const MapFeatureLayers = memo(function MapFeatureLayers({
   selectedFeatureId,
   onSelectFeature,
   layerOpacity,
+  showCountryOutline = true,
 }: {
   features: IntelligenceFeature[];
   selectedFeatureId?: string;
   onSelectFeature: (feature: IntelligenceFeature) => void;
   layerOpacity?: MapLayerOpacity;
+  showCountryOutline?: boolean;
 }) {
   const map = useMap();
   const [tier, setTier] = useState(() => districtZoomTier(map.getZoom()));
   useMapEvents({ zoomend: () => setTier(districtZoomTier(map.getZoom())) });
   return (
     <>
-      <Pane name="ghana-focus" style={{ zIndex: 410, pointerEvents: "none" }}>
+      {showCountryOutline && <Pane name="ghana-focus" style={{ zIndex: 410, pointerEvents: "none" }}>
         <Polygon
           positions={ghanaFocusPositions}
           interactive={false}
@@ -127,7 +129,7 @@ export const MapFeatureLayers = memo(function MapFeatureLayers({
             fillRule: "evenodd",
           }}
         />
-      </Pane>
+      </Pane>}
       <Pane name="intelligence-features" style={{ zIndex: 420 }}>
         {features
           .filter(

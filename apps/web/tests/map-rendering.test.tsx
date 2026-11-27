@@ -130,3 +130,8 @@ it("uses one closed full national ring as an inverse-mask hole", () => {
   expect(inside(-1.52, 12.37)).toBe(false); // Ouagadougou
   expect(inside(-4.03, 5.33)).toBe(false); // Abidjan
 });
+
+it("excludes the 2007 focus outline when a dated display disables reference context", () => {
+  render(<MapFeatureLayers features={[]} showCountryOutline={false} onSelectFeature={vi.fn()} />);
+  expect(mocks.polygon).not.toHaveBeenCalled();
+});

@@ -26,6 +26,7 @@ export function useMapFeatures(
         layers: [...options.layers].sort(),
         from: options.from,
         to: options.to,
+        before: options.before,
       });
   const hasLayers = legacy || options.layers.length > 0;
   const [features, setFeatures] = useState<IntelligenceFeature[]>([]);

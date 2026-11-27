@@ -54,6 +54,7 @@ export interface MapApiFeature {
     licenseNote?: string;
     region?: string;
     sourceDate?: string;
+    representedYear?: number;
     media?: PublicMedia | null;
   };
 }

@@ -54,6 +54,12 @@ describe("external public map geometry", () => {
   it.each(["2024-02-29", "2026-11-20T18:00:00Z", "2025-12-31T23:30:00-02:00", "2026-11-20T18:00:00.123456+00:00"])("accepts canonical dates and timezone-qualified timestamps %s", (observedAt) => {
     expect(() => validateMapCollection(collection({ ...feature(), properties: { ...feature().properties, observedAt } }))).not.toThrow();
   });
+  it("validates represented census years independently from archive and observation dates", () => {
+    for (const representedYear of [0, 10000, 2021.5, "2021", null]) {
+      expect(() => validateMapCollection(collection({ ...feature(), properties: { ...feature().properties, representedYear } }))).toThrow();
+    }
+    expect(() => validateMapCollection(collection({ ...feature(), properties: { ...feature().properties, representedYear: 2021 } }))).not.toThrow();
+  });
 });
 
 describe("current response geometry reuse", () => {

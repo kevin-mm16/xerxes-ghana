@@ -37,6 +37,9 @@ vi.mock("@/hooks/useMapFeatures", () => ({
 
 it("shows dates only for enabled reviewed observations and never remounts imagery when filtering them", () => {
   render(<MapExplorer />);
+  fireEvent.click(screen.getByRole("button", { name: "Imagery time and sources" }));
+  fireEvent.change(screen.getByLabelText("Map time"), { target: { value: "reference" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close imagery time and sources" }));
   expect(screen.getByRole("button", { name: "2025" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Layers" }));
   fireEvent.click(

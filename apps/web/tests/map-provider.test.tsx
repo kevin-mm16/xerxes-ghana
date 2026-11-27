@@ -18,9 +18,10 @@ vi.mock("next/dynamic", async () => {
   };
 });
 vi.mock("@/components/map/HotspotMap", () => ({
-  HotspotMap: ({ initialCamera }: { initialCamera?: MapCamera }) => (
+  HotspotMap: ({ initialCamera, onCameraChange }: { initialCamera?: MapCamera; onCameraChange?: (camera: MapCamera) => void }) => (
     <div data-testid="satellite" data-camera={JSON.stringify(initialCamera)}>
       Satellite fallback
+      <button onClick={() => onCameraChange?.({ center: [5.4, -2.2], zoom: 14 })}>Move dated map</button>
     </div>
   ),
 }));
@@ -28,18 +29,23 @@ vi.mock("@/components/map/GoogleIntelligenceMap", () => ({
   GoogleIntelligenceMap: ({
     onUnavailable,
     onCameraChange,
+    initialCamera,
   }: {
     onUnavailable: () => void;
     onCameraChange: (camera: MapCamera) => void;
+    initialCamera?: MapCamera;
   }) => (
-    <button
+    <div data-testid="google" data-camera={JSON.stringify(initialCamera)}>
+      <button onClick={() => onCameraChange({ center: [8.4, -1.2], zoom: 11 })}>Move Google map</button>
+      <button
       onClick={() => {
         onCameraChange({ center: [9.2, -1.4], zoom: 13 });
         onUnavailable();
       }}
     >
       Google authentication failed
-    </button>
+      </button>
+    </div>
   ),
 }));
 
@@ -94,4 +100,24 @@ it("exposes only the explicitly configured public browser key at runtime", async
     googleMapsApiKey: "restricted-browser-key",
   });
   expect(response.headers.get("Cache-Control")).toBe("no-store");
+});
+
+it("keeps dated imagery outside Google even with a key and retains the camera in both mode-switch directions", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ googleMapsApiKey: "browser-test-key" }) }));
+  const props = { features: [], onSelectFeature: vi.fn() };
+  const view = render(<HotspotMap {...props} imagerySelection={{ mode: "reference" }} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Move Google map" }));
+  view.rerender(<HotspotMap {...props} imagerySelection={{ mode: "dated", periodStart: "2026-01-01" }} />);
+  await waitFor(() => expect(screen.getByTestId("satellite").getAttribute("data-camera")).toBe(JSON.stringify({ center: [8.4, -1.2], zoom: 11 })));
+  expect(screen.queryByTestId("google")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Move dated map" }));
+  view.rerender(<HotspotMap {...props} imagerySelection={{ mode: "reference" }} />);
+  await waitFor(() => expect(screen.getByTestId("google").getAttribute("data-camera")).toBe(JSON.stringify({ center: [5.4, -2.2], zoom: 14 })));
+});
+
+it("starts dated Leaflet imagery while optional Google configuration is still pending", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  render(<HotspotMap features={[]} onSelectFeature={vi.fn()} imagerySelection={{ mode: "dated", periodStart: "2026-01-01" }} />);
+  await screen.findByTestId("satellite");
+  expect(screen.queryByTestId("google")).toBeNull();
 });

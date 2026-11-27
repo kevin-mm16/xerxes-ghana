@@ -143,15 +143,18 @@ it("restores a retained camera without fitting the national overview", async () 
   google();
   const changed = vi.fn();
   const viewportChanged = vi.fn();
-  render(
+  const unavailable = vi.fn();
+  const select = vi.fn();
+  const view = render(
     <GoogleIntelligenceMap
       apiKey="key"
-      onUnavailable={vi.fn()}
-      onSelectFeature={vi.fn()}
+      onUnavailable={unavailable}
+      onSelectFeature={select}
       features={[]}
       initialCamera={{ center: [9.2, -1.4], zoom: 13 }}
       onCameraChange={changed}
       onViewportChange={viewportChanged}
+      focusFeature={feature}
     />,
   );
   await waitFor(() => expect(mocks.construct).toHaveBeenCalled());
@@ -168,4 +171,8 @@ it("restores a retained camera without fitting the national overview", async () 
     bbox: [-1.8, 9.1, -1.1, 9.6],
     zoom: 13,
   });
+  view.rerender(<GoogleIntelligenceMap apiKey="key" onUnavailable={unavailable} onSelectFeature={select} features={[]}
+    initialCamera={{ center: [9.2, -1.4], zoom: 13 }} focusFeature={{ ...feature }} />);
+  await waitFor(() => expect(mocks.fitBounds).toHaveBeenCalled());
+  expect(mocks.construct).toHaveBeenCalledTimes(1);
 });

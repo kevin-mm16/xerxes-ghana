@@ -79,6 +79,9 @@ export function validateMapCollection(value: unknown): asserts value is MapFeatu
     if (p.confidence !== undefined && (typeof p.confidence !== "number" ||
         !Number.isFinite(p.confidence) || p.confidence < 0 || p.confidence > 1)) invalid();
     if (p.isDemo !== undefined && typeof p.isDemo !== "boolean") invalid();
+    if (p.representedYear !== undefined &&
+        (typeof p.representedYear !== "number" || !Number.isInteger(p.representedYear) ||
+          p.representedYear < 1 || p.representedYear > 9999)) invalid();
     if (p.sourceImagery !== undefined && (!Array.isArray(p.sourceImagery) ||
         p.sourceImagery.length > 100 || !p.sourceImagery.every(text))) invalid();
   }

@@ -63,6 +63,7 @@ export interface IntelligenceFeatureProperties {
   boundaryLevel?: string;
   licenseNote?: string;
   sourceDate?: string;
+  representedYear?: number;
   media?: PublicMedia;
 }
 

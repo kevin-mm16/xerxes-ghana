@@ -4,24 +4,35 @@ import { useEffect, useState } from "react";
 import { TileLayer } from "react-leaflet";
 import { EarthBaseLayer, type TileImageryStatus } from "./EarthBaseLayer";
 import { MapSourceStatus } from "./MapSourceStatus";
-import { placeLabels } from "@/services/imagery";
+import { placeLabels, satelliteForPeriod, type ImagerySelection } from "@/services/imagery";
 
-// Raster progress is deliberately local. It must never rerender vector geometry.
-export function SatelliteLayers({
-  showLabels,
-  timelineVisible,
-}: {
+interface SatelliteLayerProps {
   showLabels: boolean;
   timelineVisible: boolean;
-}) {
+  imagerySelection?: ImagerySelection;
+}
+
+// Raster progress is deliberately local. It must never rerender vector geometry.
+export function SatelliteLayers(props: SatelliteLayerProps) {
+  const identity = props.imagerySelection?.mode === "dated" ? `dated:${props.imagerySelection.periodStart}` : "reference";
+  return <SatelliteLayerSession key={identity} {...props} />;
+}
+
+function SatelliteLayerSession({
+  showLabels,
+  timelineVisible,
+  imagerySelection,
+}: SatelliteLayerProps) {
   const [imagery, setImagery] = useState<TileImageryStatus>();
   const [labelsFailed, setLabelsFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const dated = imagerySelection?.mode === "dated";
+  const period = dated ? satelliteForPeriod(imagerySelection.periodStart) : undefined;
   useEffect(() => setLabelsFailed(false), [showLabels]);
   return (
     <>
-      <EarthBaseLayer key={attempt} onStateChange={setImagery} />
-      {showLabels && (
+      <EarthBaseLayer key={attempt} imagerySelection={imagerySelection} onStateChange={setImagery} />
+      {showLabels && !dated && (
         <>
           <TileLayer
             url={placeLabels.transportUrl}
@@ -43,11 +54,11 @@ export function SatelliteLayers({
         </>
       )}
       <MapSourceStatus
-        provider={imagery?.provider ?? "esri"}
+        provider={imagery?.provider ?? (dated ? "deafrica" : "esri")}
         timelineVisible={timelineVisible}
-        label={imagery?.label ?? "Loading satellite imagery…"}
+        label={imagery?.label ?? (dated ? `Loading dated Sentinel-2 | ${period?.label ?? "unavailable period"} · six-month composite…` : "Loading satellite imagery…")}
       >
-        {showLabels && (
+        {showLabels && !dated && (
           <span>
             {labelsFailed ? " · Some labels unavailable" : " · Esri labels"}
           </span>

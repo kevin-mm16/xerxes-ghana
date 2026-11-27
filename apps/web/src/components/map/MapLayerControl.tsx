@@ -15,6 +15,7 @@ interface Props {
   zoom?: number;
   opacity?: MapLayerOpacity;
   onOpacityChange?: (next: MapLayerOpacity) => void;
+  dated?: boolean;
 }
 const groups: Array<{
   title: string;
@@ -73,7 +74,11 @@ export function MapLayerControl({
   zoom = 9,
   opacity,
   onOpacityChange,
+  dated = false,
 }: Props) {
+  const visibleGroups = dated
+    ? groups.map((group) => ({ ...group, items: group.items.filter(({ key }) => key === "observations" || key === "boundaries") })).filter((group) => group.items.length)
+    : groups;
   function layerHelp(key: MapLayerKey, help: string) {
     if (key === "ai" && counts[key] === 0) return "No model results available";
     if (key === "satellite" && counts[key] === 0)
@@ -92,9 +97,9 @@ export function MapLayerControl({
       <div>
         <SectionLabel>Map</SectionLabel>
         <p className="mb-3 mt-2 text-xs leading-5 text-muted">
-          Satellite imagery is the base view. Acquisition dates vary.
+          {dated ? "The selected six-month imagery period also filters reviewed observations. Historical context stays separate." : "Satellite imagery is the base view. Acquisition dates vary."}
         </p>
-        <label className="flex cursor-pointer items-start gap-3 text-sm text-ink">
+        {!dated && <label className="flex cursor-pointer items-start gap-3 text-sm text-ink">
           <input
             type="checkbox"
             checked={showLabels}
@@ -108,9 +113,10 @@ export function MapLayerControl({
               town boundaries.
             </span>
           </span>
-        </label>
+        </label>}
+        {dated && <p className="text-xs leading-5 text-muted">Undated town/road labels, demonstration areas and analysis without a compatible acquisition-period contract are excluded.</p>}
       </div>
-      {groups.map((group) => (
+      {visibleGroups.map((group) => (
         <fieldset key={group.title} className="border-t border-line pt-4">
           <legend className="sr-only">{group.title}</legend>
           <SectionLabel>{group.title}</SectionLabel>
@@ -130,9 +136,9 @@ export function MapLayerControl({
                   className="mt-0.5 h-4 w-4 accent-forest-600"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{label}</span>
+                  <span className="block font-medium">{dated && key === "boundaries" ? "GSS 2021 districts · historical context" : label}</span>
                   <span className="mt-1 block text-xs leading-5 text-muted">
-                    {layerHelp(key, help)}
+                    {dated && key === "boundaries" ? "2021 census reference, independent of the selected imagery period. " : ""}{layerHelp(key, help)}
                   </span>
                 </span>
                 {counts[key] > 0 && (
@@ -152,7 +158,7 @@ export function MapLayerControl({
       {opacity && onOpacityChange && (
         <fieldset className="space-y-3 border-t border-line pt-3">
           <legend className="text-xs font-medium text-ink">Overlay opacity</legend>
-          {groups.flatMap((group) => group.items).filter(({ key }) => layers[key]).map(({ key, label }) => (
+          {visibleGroups.flatMap((group) => group.items).filter(({ key }) => layers[key]).map(({ key, label }) => (
             <label key={key} className="block text-xs text-muted">
               <span className="flex justify-between gap-2"><span>{label}</span><span>{Math.round(opacity[key] * 100)}%</span></span>
               <input type="range" min="0" max="100" step="5" value={Math.round(opacity[key] * 100)}

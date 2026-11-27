@@ -1,8 +1,9 @@
-export function formatDate(value: string) {
+export function formatDate(value: string, timeZone?: string) {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: timeZone ?? (/^\d{4}-\d{2}-\d{2}$/.test(value) ? "UTC" : undefined),
   }).format(new Date(value));
 }
 

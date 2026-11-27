@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { TileLayer, WMSTileLayer } from "react-leaflet";
-import type { WMSParams } from "leaflet";
+import { TileLayer } from "react-leaflet";
+import { ghanaViewBounds } from "@/utils/map-view";
 import {
   detailImagery,
+  satelliteForPeriod,
   satelliteForYear,
+  type ImagerySelection,
   type ImageryStatus,
 } from "@/services/imagery";
 
@@ -13,10 +15,29 @@ type Provider = ImageryStatus["provider"];
 export type TileImageryStatus = ImageryStatus & { degraded?: boolean };
 export function EarthBaseLayer({
   onStateChange,
+  imagerySelection,
 }: {
   onStateChange: (state: TileImageryStatus) => void;
+  imagerySelection?: ImagerySelection;
 }) {
-  const [provider, setProvider] = useState<Provider>("esri");
+  const identity = imagerySelection?.mode === "dated" ? `dated:${imagerySelection.periodStart}` : "reference";
+  // Replace only the raster session on an exact-period change. Old handlers,
+  // retries and pending tiles cannot report progress for the new period.
+  return <EarthBaseLayerSession key={identity} imagerySelection={imagerySelection} onStateChange={onStateChange} />;
+}
+
+function EarthBaseLayerSession({
+  onStateChange,
+  imagerySelection,
+}: {
+  onStateChange: (state: TileImageryStatus) => void;
+  imagerySelection?: ImagerySelection;
+}) {
+  const dated = imagerySelection?.mode === "dated";
+  const product = dated
+    ? satelliteForPeriod(imagerySelection.periodStart)
+    : satelliteForYear(new Date().getUTCFullYear());
+  const [provider, setProvider] = useState<Provider>(() => dated ? product ? "deafrica" : "unavailable" : "esri");
   const lifecycle = useMemo(() => ({ active: true }), [provider]);
   const degraded = useRef(false);
   const batch = useRef({ loaded: 0, failed: 0 });
@@ -27,13 +48,15 @@ export function EarthBaseLayer({
   const retryTimers = useRef(
     new Map<HTMLImageElement, ReturnType<typeof setTimeout>>(),
   );
-  const product = satelliteForYear(new Date().getFullYear());
+  const period = product ? satelliteForPeriod(product.date) : undefined;
   const label =
     provider === "esri"
       ? "Satellite imagery | Esri / Vantor | acquisition dates vary"
       : provider === "deafrica"
-        ? `Sentinel-2 fallback | ${product.date} period start · six-month composite | lower detail`
-        : "Satellite imagery unavailable. Monitoring overlays remain usable.";
+        ? `${dated ? "Dated Sentinel-2" : "Sentinel-2 fallback"} | ${period?.label ?? product?.date} · six-month composite | 10 m source · lower detail`
+        : dated
+          ? `Dated satellite imagery unavailable${period ? ` | ${period.label}` : " | unsupported period"}. No undated substitution.`
+          : "Satellite imagery unavailable. Monitoring overlays remain usable.";
   const clearWatchdog = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = undefined;
@@ -49,11 +72,11 @@ export function EarthBaseLayer({
     setProvider((current) =>
       current !== provider
         ? current
-        : current === "esri"
+        : current === "esri" && !dated
           ? "deafrica"
           : "unavailable",
     );
-  }, [provider, lifecycle]);
+  }, [provider, lifecycle, dated]);
   const armWatchdog = useCallback(() => {
     if (!lifecycle.active) return;
     clearWatchdog();
@@ -65,7 +88,7 @@ export function EarthBaseLayer({
         degraded.current = true;
         onStateChange({ provider, state: "ready", label, degraded: true });
       }
-    }, 15000);
+    }, provider === "deafrica" ? 45000 : 15000);
   }, [advance, clearWatchdog, lifecycle, onStateChange, provider, label]);
   const startBatch = useCallback(() => {
     if (!lifecycle.active) return;
@@ -176,7 +199,7 @@ export function EarthBaseLayer({
     }),
     [provider, label, startBatch, clearWatchdog, advance, onStateChange, lifecycle],
   );
-  if (provider === "unavailable") return null;
+  if (provider === "unavailable" || !product) return null;
   if (provider === "esri")
     return (
       <TileLayer
@@ -189,22 +212,15 @@ export function EarthBaseLayer({
         eventHandlers={handlers}
       />
     );
-  const params: WMSParams & { time: string } = {
-    layers: product.layer,
-    styles: product.style,
-    format: "image/png",
-    transparent: false,
-    version: "1.3.0",
-    time: product.date,
-  };
   return (
-    <WMSTileLayer
+    <TileLayer
       key={product.date}
-      url={product.endpoint}
-      params={params}
+      url={`/api/imagery/${product.date}/{z}/{x}/{y}`}
+      minNativeZoom={6}
       maxNativeZoom={14}
+      bounds={ghanaViewBounds}
       updateWhenIdle
-      keepBuffer={2}
+      keepBuffer={0}
       attribution='Digital Earth Africa | Copernicus Sentinel-2 | <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
       eventHandlers={handlers}
     />

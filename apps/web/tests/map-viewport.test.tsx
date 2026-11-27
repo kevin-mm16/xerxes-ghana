@@ -61,10 +61,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function renderReferenceExplorer() {
+  const rendered = render(<MapExplorer />);
+  fireEvent.click(screen.getByRole("button", { name: "Imagery time and sources" }));
+  fireEvent.change(screen.getByLabelText("Map time"), { target: { value: "reference" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close imagery time and sources" }));
+  return rendered;
+}
+
 it("does not download districts nationally, then fetches the eligible viewport at zoom9", async () => {
   const fetch = vi.fn().mockResolvedValue(response());
   vi.stubGlobal("fetch", fetch);
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   expect(fetch).not.toHaveBeenCalled();
   await advance();
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -89,7 +97,7 @@ it("does not download districts nationally, then fetches the eligible viewport a
 it("coalesces rapid settled pan events into one request for the final bbox", async () => {
   const fetch = vi.fn().mockResolvedValue(response());
   vi.stubGlobal("fetch", fetch);
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   await advance();
   view([-2.2, 6.1, -1.8, 6.5]);
   await advance(100);
@@ -114,7 +122,7 @@ it("aborts superseded reads and ignores late responses even if fetch ignores can
       new Promise<ReturnType<typeof response>>((done) => resolve.push(done)),
   );
   vi.stubGlobal("fetch", fetch);
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   await advance();
   const staleSignal = fetch.mock.calls[0][1]?.signal as AbortSignal;
   view([-2.1, 6.3, -1.1, 7.1]);
@@ -166,14 +174,15 @@ it("sends the chosen observation year before the service cap and keeps All avail
   initial.truncated = true;
   const fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => initial }).mockResolvedValue(response());
   vi.stubGlobal("fetch", fetch);
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   await advance();
   expect(screen.getByText("Some features are omitted by the service limit.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "2025" }));
   await advance();
   const query = new URL(fetch.mock.calls[1][0], "https://example.test").searchParams;
   expect(query.get("from")).toBe("2025-01-01T00:00:00.000Z");
-  expect(query.get("to")).toBe("2025-12-31T23:59:59.999Z");
+  expect(query.get("before")).toBe("2026-01-01T00:00:00.000Z");
+  expect(query.has("to")).toBe(false);
   expect(screen.getByRole("button", { name: /^All$/ })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /^All$/ }));
   await advance();
@@ -188,7 +197,7 @@ it("keeps a cutoff-day observation included by the API's full timestamp range", 
   Object.assign(included.features[0].properties, { observedAt: "2026-11-20" });
   const fetch = vi.fn().mockResolvedValueOnce(response()).mockResolvedValue({ ok: true, json: async () => included });
   vi.stubGlobal("fetch", fetch);
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   await advance();
   fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   fireEvent.change(screen.getByLabelText("Observation period"), { target: { value: "Last 7 days" } });
@@ -203,13 +212,30 @@ it("uses UTC years consistently for query bounds and any timestamp-valued public
   Object.assign(included.features[0].properties, { observedAt: "2025-12-31T23:30:00-02:00" });
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => included });
   vi.stubGlobal("fetch", fetch);
-  render(<MapExplorer />);
+  renderReferenceExplorer();
   await advance();
   expect(screen.queryByRole("button", { name: "2025" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "2026" }));
   await advance();
   const query = new URL(fetch.mock.calls[1][0], "https://example.test").searchParams;
   expect(query.get("from")).toBe("2026-01-01T00:00:00.000Z");
-  expect(query.get("to")).toBe("2026-12-31T23:59:59.999Z");
+  expect(query.get("before")).toBe("2027-01-01T00:00:00.000Z");
+  expect(query.has("to")).toBe(false);
   expect(screen.getByTestId("rendered-public-features").textContent).toBe("Synthetic UTC year-boundary observation");
+});
+
+it("includes exclusive before in request identity and cancels a response for the previous period", async () => {
+  const resolve: Array<(value: ReturnType<typeof response>) => void> = [];
+  const fetch = vi.fn((_input: RequestInfo | URL, _options?: RequestInit) => new Promise<ReturnType<typeof response>>((done) => resolve.push(done)));
+  vi.stubGlobal("fetch", fetch);
+  const hook = renderHook(({ before }) => useMapFeatures({ layers: ["observations"], from: "2025-01-01T00:00:00.000Z", before }), { initialProps: { before: "2026-01-01T00:00:00.000Z" } });
+  await advance();
+  const oldSignal = fetch.mock.calls[0][1]?.signal as AbortSignal;
+  hook.rerender({ before: "2026-07-01T00:00:00.000Z" });
+  expect(oldSignal.aborted).toBe(true);
+  await advance();
+  expect(new URL(String(fetch.mock.calls[1][0]), "https://example.test").searchParams.get("before")).toBe("2026-07-01T00:00:00.000Z");
+  await act(async () => resolve[1](response("Current period synthetic record")));
+  await act(async () => resolve[0](response("Previous period synthetic record")));
+  expect(hook.result.current.features[0].properties.title).toBe("Current period synthetic record");
 });

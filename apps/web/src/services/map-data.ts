@@ -10,6 +10,7 @@ export interface MapFeatureQuery {
   layers: MapLayerKey[];
   from?: string;
   to?: string;
+  before?: string;
 }
 
 /** The renderer consumes this domain shape, independent of persistence or inference engines. */
@@ -42,6 +43,7 @@ export function adaptMapFeature(feature: MapApiFeature): IntelligenceFeature {
       licenseNote: p.licenseNote,
       region: p.region,
       sourceDate: p.sourceDate,
+      representedYear: p.representedYear,
       media:
         p.status === "approved" &&
         p.layer === "observations" &&
@@ -56,7 +58,7 @@ export async function getMapFeatures(
   signal?: AbortSignal,
   query: MapFeatureQuery | MapLayerKey | "all" = "all",
 ) {
-  const { bbox, layers, from, to } =
+  const { bbox, layers, from, to, before } =
     typeof query === "string"
       ? {
           bbox: [-3.5, 4.3, 1.5, 11.3],
@@ -72,6 +74,7 @@ export async function getMapFeatures(
   parameters.set("layers", layers.join(","));
   if (from) parameters.set("from", from);
   if (to) parameters.set("to", to);
+  if (before) parameters.set("before", before);
   const collection = await apiRequest<unknown>(
     `/map/features?${parameters.toString().replaceAll("%2C", ",")}`,
     { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : undefined },

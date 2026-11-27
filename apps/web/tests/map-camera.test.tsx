@@ -60,3 +60,12 @@ it("keeps Leaflet's center-preserving pan when its container resizes, without re
   view.unmount();
   expect(mocks.disconnect).toHaveBeenCalledOnce();
 });
+
+it("keeps the Leaflet camera unchanged when only the dated raster period changes", () => {
+  const props = { features: [], onSelectFeature: vi.fn(), initialCamera: { center: [6.7, -1.6] as [number, number], zoom: 11 } };
+  const view = render(<HotspotMap {...props} imagerySelection={{ mode: "dated", periodStart: "2026-01-01" }} />);
+  mocks.setView.mockClear();
+  view.rerender(<HotspotMap {...props} imagerySelection={{ mode: "dated", periodStart: "2025-07-01" }} />);
+  expect(mocks.setView).not.toHaveBeenCalled();
+  expect(mocks.fitBounds).not.toHaveBeenCalled();
+});

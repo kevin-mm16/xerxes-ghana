@@ -73,8 +73,8 @@ export function HotspotMap(props: IntelligenceMapProps) {
       controller.abort();
     };
   }, []);
-  if (!checked) return <MapLoading />;
-  if (key && !failed)
+  if (!checked && props.imagerySelection?.mode !== "dated") return <MapLoading />;
+  if (key && !failed && props.imagerySelection?.mode !== "dated")
     return (
       <GoogleMap
         {...props}

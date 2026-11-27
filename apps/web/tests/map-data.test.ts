@@ -75,6 +75,8 @@ describe("map domain boundary", () => {
         datasetVersion: "gss-phc2021-district261-2023-10-05",
         boundaryLevel: "district",
         isDemo: false,
+        representedYear: 2021,
+        sourceDate: "2023-10-05",
       },
     });
     expect(result.properties.datasetVersion).toBe(
@@ -85,5 +87,17 @@ describe("map domain boundary", () => {
     expect(result.properties.observationId).toBeUndefined();
     expect(result.properties.confidence).toBeUndefined();
     expect(result.properties.isDemo).toBe(false);
+    expect(result.properties.representedYear).toBe(2021);
+    expect(result.properties.sourceDate).toBe("2023-10-05");
+  });
+  it("forwards the exclusive observation bound without converting it to an inclusive last millisecond", async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ type: "FeatureCollection", features: [], truncated: false }) });
+    vi.stubGlobal("fetch", fetch);
+    try {
+      await getMapFeatures(undefined, { layers: ["observations"], from: "2026-01-01T00:00:00.000Z", before: "2026-07-01T00:00:00.000Z" });
+      const query = new URL(fetch.mock.calls[0][0], "https://example.test").searchParams;
+      expect(query.get("before")).toBe("2026-07-01T00:00:00.000Z");
+      expect(query.has("to")).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
   });
 });
